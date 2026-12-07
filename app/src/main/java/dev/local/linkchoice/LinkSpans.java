@@ -42,7 +42,7 @@ final class LinkSpans {
             try { hook(Class.forName(name, false, loader)); }
             catch (ClassNotFoundException | LinkageError ignored) { }
         }
-        XposedBridge.log("LinkChoice 1.1.1: " + pkg + " link callbacks=" + hooks.size());
+        XposedBridge.log("LinkChoice 1.2: " + pkg + " link callbacks=" + hooks.size());
     }
 
     // Discover the actual implementation from the tapped text on versions that rename spans.
@@ -65,15 +65,17 @@ final class LinkSpans {
                     if (found.length > 0) return;
                 }
                 // Some apps attach the action to the label itself instead of creating a span.
-                if (view instanceof EditText || !view.hasOnClickListeners() || value.length() < 5
-                        || !value.subSequence(0, 4).toString().equalsIgnoreCase("www.")) return;
+                if (view instanceof EditText || !view.hasOnClickListeners() || value.length() < 4) return;
+                String pkg = view.getContext().getPackageName();
+                if (!WebRoute.QQ.equals(pkg) && !value.subSequence(0, 4).toString().equalsIgnoreCase("www.")) return;
                 Layout layout = view.getLayout();
                 float x = event.getX() - view.getTotalPaddingLeft() + view.getScrollX();
                 float y = event.getY() - view.getTotalPaddingTop() + view.getScrollY();
                 int line = layout.getLineForOffset(index);
                 if (x >= layout.getLineLeft(line) && x <= layout.getLineRight(line)
                         && y >= layout.getLineTop(line) && y < layout.getLineBottom(line)) {
-                    plainLink = WebRoute.webUri(value.toString());
+                    String text = value.toString();
+                    plainLink = WebRoute.bareAddress(pkg, text) ? WebRoute.webUri(pkg, text) : null;
                     if (plainLink != null) {
                         plainLinkView = new WeakReference<>(view);
                         plainGesture = event.getDownTime();
@@ -87,7 +89,7 @@ final class LinkSpans {
                 if (view == null || call.thisObject != view) return;
                 plainLinkView.clear();
                 if (plainGesture != owner.lastDownTime() || owner.recentTap() == null
-                        || !plainLink.equals(WebRoute.webUri(view.getText().toString()))) return;
+                        || !plainLink.equals(WebRoute.webUri(view.getContext().getPackageName(), view.getText().toString()))) return;
                 if (owner.chooseSpan(view, plainLink, view::performClick)) call.setResult(true);
             }
         });
@@ -105,10 +107,10 @@ final class LinkSpans {
                     Object span = call.thisObject;
                     Uri url = address(span, view);
                     if (url == null) return;
-                    if (owner.chooseSpan(view, url, () -> {
+                    if (owner.chooseSpan(view, url, span, () -> {
                         Object receiver = span;
-                        if (method.getDeclaringClass() == URLSpan.class && ((URLSpan) span).getURL()
-                                .regionMatches(true, 0, "www.", 0, 4)) receiver = new URLSpan(url.toString());
+                        if (method.getDeclaringClass() == URLSpan.class && WebRoute.bareAddress(
+                                view.getContext().getPackageName(), ((URLSpan) span).getURL())) receiver = new URLSpan(url.toString());
                         try { XposedBridge.invokeOriginalMethod(method, receiver, new Object[] {view}); }
                         catch (Throwable error) { throw new IllegalStateException(error); }
                     })) call.setResult(null);
@@ -119,11 +121,12 @@ final class LinkSpans {
     }
 
     private static Uri address(Object span, View view) {
-        if (span instanceof URLSpan) return WebRoute.webUri(((URLSpan) span).getURL());
+        String pkg = view.getContext().getPackageName();
+        if (span instanceof URLSpan) return WebRoute.webUri(pkg, ((URLSpan) span).getURL());
         String type = span.getClass().getName();
         if (type.equals(QQ_NT) || type.equals(QQ)) {
-            Uri url = fieldUrl(span, "d");
-            if (url == null) url = fieldUrl(span, "mUrl");
+            Uri url = fieldUrl(pkg, span, "d");
+            if (url == null) url = fieldUrl(pkg, span, "mUrl");
             if (url != null) return url;
         }
         if (span instanceof ClickableSpan && view instanceof TextView) {
@@ -132,29 +135,29 @@ final class LinkSpans {
                 int start = ((Spanned) text).getSpanStart(span);
                 int end = ((Spanned) text).getSpanEnd(span);
                 if (start >= 0 && end > start) {
-                    Uri url = WebRoute.webUri(text.subSequence(start, end).toString());
+                    Uri url = WebRoute.webUri(pkg, text.subSequence(start, end).toString());
                     if (url != null) return url;
                 }
             }
         }
-        if (type.equals(WX + "e0")) return fieldUrl(span, "f");
+        if (type.equals(WX + "e0")) return fieldUrl(pkg, span, "f");
         if (type.startsWith(WX)) {
             try {
                 Object info = span.getClass().getMethod("getHrefInfo").invoke(span);
                 if (info != null && info.getClass().getName().equals("gc5.n3")) {
-                    return fieldUrl(info, "c");
+                    return fieldUrl(pkg, info, "c");
                 }
             } catch (ReflectiveOperationException | RuntimeException ignored) { }
         }
         return null;
     }
 
-    private static Uri fieldUrl(Object source, String name) {
+    private static Uri fieldUrl(String pkg, Object source, String name) {
         try {
             Field field = source.getClass().getDeclaredField(name);
             if (field.getType() != String.class) return null;
             field.setAccessible(true);
-            return WebRoute.webUri((String) field.get(source));
+            return WebRoute.webUri(pkg, (String) field.get(source));
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return null;
         }

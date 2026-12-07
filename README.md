@@ -2,7 +2,7 @@
 
 在所选应用里点按网页链接，从链接旁的菜单选择「内置打开」「默认浏览器打开」或「复制链接」。支持 QQ、微信、酷安和官方 Telegram 的常用链接入口。
 
-[下载 1.1.1 安装包](https://github.com/lp9258/LinkChoice/releases/download/v1.1.1/LinkChoice-1.1.1.apk) · [版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.1.1)
+[下载 1.2 安装包](https://github.com/lp9258/LinkChoice/releases/download/v1.2/LinkChoice-1.2.apk) · [查看 1.2 版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.2)
 
 ## 安装与启用
 
@@ -10,8 +10,8 @@
 
 1. 下载并安装 APK。已装过同签名测试版的用户可以覆盖安装。
 2. 打开 LSPosed 管理器，在「模块」里启用「链接打开方式」。
-3. 勾选要使用的应用，强行停止并重新打开该应用。默认推荐 QQ 和微信，酷安、Telegram（`org.telegram.messenger`）和其他应用可手动勾选。
-4. 在模块作用域页轻点右下角的启动按钮，打开 LinkChoice 主页。点按示例网址可以试用三项菜单，主页也列出了当前识别规则。
+3. 勾选要使用的应用。LSPosed 会在对应应用下次启动新进程时加载模块。若想立刻试用，可只重启要测试的那个应用。默认推荐 QQ 和微信，酷安、Telegram（`org.telegram.messenger`）和其他应用可手动勾选。
+4. 点桌面或应用列表中的「链接打开方式」图标，即可查看当前规则、点示例链接试用菜单。LSPosed 模块作用域页右下角的箭头也会打开同一个主页。
 
 ## 点链接时会发生什么
 
@@ -27,6 +27,9 @@
 
 - **普通网页**支持 HTTP、HTTPS 和直接以 `www.` 开头的网址。在作用域应用向点击回调提供网址时，菜单会在打开网页之前出现。`www.` 形式默认补全为 HTTPS，保留端口、路径、查询参数和片段。只在网页打开后才提供网址的入口仍依赖应用适配。
 - **Telegram** 内的 `t.me` 及其子域名继续交由 Telegram 处理，普通网页显示菜单。官方 Android 版 13.4.4 的聊天浏览器入口已适配。
+- **酷安**内的 `coolapk.com` 和其子域名直接在酷安打开，其他域名按普通网页处理。
+- **QQ** 支持 `github.com/7854994` 这类省略协议的聊天链接。频道菜单贴近所选链接，空间充足时显示在链接下方。打开群公告时沿用 QQ 的原流程，公告内的网页链接仍可选择打开方式，点菜单外或按返回键即可取消。
+- **微信扫码与支付**沿用微信的启动和结果返回流程。模块只在聊天、朋友圈或收藏等链接入口提供选择。
 - **公众号文章**的常见网址和文章卡片会直接在微信中打开。小程序和文件沿用应用原来的打开方式。
 - **QQ 首次打开网页**时，模块会尝试提前准备 QQ 的网页进程，以缩短选择「内置打开」后的等待。预热时不会传入聊天网址，系统省电或内存紧张时会跳过。
 - **QQ 的内置打开**会将本次选择传递给内置网页窗口。点击 `www.` 链接并选「内置打开」后，同一次跳转只显示一次菜单。
@@ -39,5 +42,5 @@
 项目使用 JDK 17、Android SDK 35 和 Build Tools 35.0.0。可以用 Android Studio 打开项目，也可以使用 Python 脚本构建签名 APK。使用自己的签名文件，将口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`。
 
 ```text
-python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.1.1.apk
+python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.2.apk
 ```

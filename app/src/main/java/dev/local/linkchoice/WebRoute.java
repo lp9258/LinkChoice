@@ -9,13 +9,38 @@ final class WebRoute {
     static final String WECHAT = "com.tencent.mm";
     static final String QQ = "com.tencent.mobileqq";
     static final String TELEGRAM = "org.telegram.messenger";
+    static final String COOLAPK = "com.coolapk.market";
 
     static boolean keepInApp(String pkg, Uri url) {
-        if (WECHAT.equals(pkg)) return wechatArticle(url);
-        if (!TELEGRAM.equals(pkg) || url == null || url.getHost() == null) return false;
+        if (url == null || url.getHost() == null) return false;
         String host = url.getHost().toLowerCase(Locale.ROOT);
         if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
-        return host.equals("t.me") || host.endsWith(".t.me");
+        if (COOLAPK.equals(pkg)) return domain(host, "coolapk.com");
+        if (TELEGRAM.equals(pkg)) return domain(host, "t.me");
+        if (WECHAT.equals(pkg)) return wechatArticle(url) || domain(host, "tenpay.com")
+                || domain(host, "pay.weixin.qq.com") || domain(host, "payapp.weixin.qq.com")
+                || domain(host, "wechatpay.cn") || domain(host, "wechatpay.com.cn");
+        String path = url.getPath();
+        return QQ.equals(pkg) && domain(host, "qun.qq.com") && path != null
+                && (path.equals("/mannounce") || path.startsWith("/mannounce/")
+                    || path.startsWith("/cgi-bin/announce/"));
+    }
+
+    private static boolean domain(String host, String name) {
+        return host.equals(name) || host.endsWith("." + name);
+    }
+
+    static boolean wechatChat(ComponentName activity) {
+        if (activity == null || !WECHAT.equals(activity.getPackageName())) return false;
+        String name = activity.getClassName();
+        return name.equals(WECHAT + ".ui.LauncherUI") || name.startsWith(WECHAT + ".ui.chatting.");
+    }
+
+    static boolean wechatLinkSource(ComponentName activity) {
+        if (wechatChat(activity)) return true;
+        if (activity == null || !WECHAT.equals(activity.getPackageName())) return false;
+        String name = activity.getClassName();
+        return name.startsWith(WECHAT + ".plugin.sns.ui.") || name.startsWith(WECHAT + ".plugin.fav.ui.");
     }
 
     static boolean wechatArticle(Uri uri) {
@@ -34,8 +59,25 @@ final class WebRoute {
     };
 
     static Uri webUri(String text) {
+        return webUri(null, text);
+    }
+
+    static boolean bareAddress(String pkg, String text) {
+        if (text == null) return false;
+        if (text.regionMatches(true, 0, "www.", 0, 4)) return true;
+        if (!QQ.equals(pkg) || text.isEmpty() || !Character.isLetterOrDigit(text.charAt(0))) return false;
+        int dot = text.indexOf('.');
+        if (dot < 1) return false;
+        for (int i = 0; i < dot; i++) {
+            char c = text.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '-') return false;
+        }
+        return true;
+    }
+
+    static Uri webUri(String pkg, String text) {
         if (text == null) return null;
-        boolean bare = text.regionMatches(true, 0, "www.", 0, 4);
+        boolean bare = bareAddress(pkg, text);
         Uri uri = Uri.parse(bare ? "https://" + text : text).normalizeScheme();
         String scheme = uri.getScheme();
         if (!"http".equals(scheme) && !"https".equals(scheme)) return null;
@@ -47,8 +89,8 @@ final class WebRoute {
         }
         if (bare) {
             String authority = uri.getEncodedAuthority();
-            if (!android.util.Patterns.DOMAIN_NAME.matcher(host).matches()
-                    || !host.regionMatches(true, 0, "www.", 0, 4)) return null;
+            if (host.indexOf('.') < 1 || !android.util.Patterns.DOMAIN_NAME.matcher(host).matches()
+                    || host.matches("[0-9.]+")) return null;
             if (!authority.equalsIgnoreCase(host)) {
                 if (!authority.regionMatches(true, 0, host + ":", 0, host.length() + 1)) return null;
                 String port = authority.substring(host.length() + 1);
@@ -60,10 +102,10 @@ final class WebRoute {
 
     static Uri read(String hostPackage, Intent intent) {
         ComponentName target = intent.getComponent();
+        if (articlePage(target)) return null;
         String data = intent.getDataString();
-        if (Intent.ACTION_VIEW.equals(intent.getAction()) && data != null
-                && data.regionMatches(true, 0, "www.", 0, 4)) return webUri(data);
-        if (target == null || !hostPackage.equals(target.getPackageName()) || articlePage(target)) return null;
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && bareAddress(hostPackage, data)) return webUri(hostPackage, data);
+        if (target == null || !hostPackage.equals(target.getPackageName())) return null;
         String className = target.getClassName();
         String page = className.substring(className.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         if (!(page.contains("webview") || page.contains("browser")
@@ -72,9 +114,9 @@ final class WebRoute {
 
         // Read only the address used by the web page, never a share payload or referrer.
         for (String key : URL_KEYS) {
-            Uri uri = webUri(intent.getStringExtra(key));
+            Uri uri = webUri(hostPackage, intent.getStringExtra(key));
             if (uri != null) return uri;
         }
-        return webUri(intent.getDataString());
+        return webUri(hostPackage, data);
     }
 }

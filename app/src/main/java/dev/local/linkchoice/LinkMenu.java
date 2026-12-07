@@ -43,6 +43,10 @@ final class LinkMenu {
     }
 
     static boolean show(Activity activity, View sender, Point touch, Uri url, Listener listener) {
+        return show(activity, sender, touch, url, null, listener);
+    }
+
+    static boolean show(Activity activity, View sender, Point touch, Uri url, Object clickedSpan, Listener listener) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
         View host = activity.getWindow().getDecorView();
         Object gesture = host.getTag(GESTURE_TAG);
@@ -96,11 +100,23 @@ final class LinkMenu {
             card.measure(View.MeasureSpec.makeMeasureSpec(Math.min(area.width(), preferredWidth), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(area.height(), View.MeasureSpec.AT_MOST));
             int width = card.getMeasuredWidth(), height = card.getMeasuredHeight();
-            int anchorX = touch == null ? area.centerX() : touch.x;
-            int anchorY = touch == null ? area.centerY() : touch.y;
+            Rect link = WebRoute.QQ.equals(activity.getPackageName())
+                    ? LinkAnchor.find(sender == null ? root : sender, touch, url, clickedSpan) : null;
+            if (link == null && touch == null && sender instanceof TextView
+                    && ((TextView) sender).getLineCount() == 1) {
+                Rect visible = new Rect();
+                if (sender.getLocalVisibleRect(visible) && visible.height() < area.height() / 2) {
+                    int[] location = new int[2];
+                    sender.getLocationOnScreen(location);
+                    touch = new Point(location[0] + visible.centerX(), location[1] + visible.bottom);
+                }
+            }
+            int anchorX = link != null ? (touch == null ? link.centerX() : Math.max(link.left, Math.min(link.right, touch.x)))
+                    : touch == null ? area.centerX() : touch.x;
+            int anchorY = link != null ? link.bottom : touch == null ? area.centerY() : touch.y;
             int left = Math.max(area.left, Math.min(anchorX - width / 2, area.right - width));
             int top = anchorY + margin;
-            if (top + height > area.bottom) top = anchorY - height - margin;
+            if (top + height > area.bottom) top = (link != null ? link.top : anchorY) - height - margin;
             top = Math.max(area.top, Math.min(top, area.bottom - height));
 
             dialog.setContentView(card);

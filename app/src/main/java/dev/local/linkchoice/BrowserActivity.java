@@ -17,11 +17,6 @@ import java.util.Map;
 public final class BrowserActivity extends Activity {
     static final String PACKAGE = "dev.local.linkchoice";
     static final String OPEN = PACKAGE + ".OPEN";
-    static final String CANCEL = PACKAGE + ".CANCEL";
-
-    static Intent request(String action, Uri address) {
-        return new Intent(action, address).setClassName(PACKAGE, PACKAGE + ".BrowserActivity");
-    }
 
     private static Intent view(Uri uri) {
         return new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE);

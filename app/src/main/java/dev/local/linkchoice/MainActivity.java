@@ -90,9 +90,11 @@ public final class MainActivity extends Activity {
         LinearLayout rules = card(paper);
         add(page, rules, 10);
         rule(rules, "普通网页", "点按 http、https 或 www. 开头的网页链接时显示菜单。", false);
+        rule(rules, "QQ 聊天与频道", "支持 github.com/user 这类省略协议的网址。群公告直接在 QQ 内打开。", true);
+        rule(rules, "酷安站内链接", "在酷安内，coolapk.com 及其子域名交由酷安打开。", true);
         rule(rules, "Telegram 专属链接", "在 Telegram 内，t.me 链接继续由 Telegram 打开。", true);
-        rule(rules, "微信公众号文章", "在微信内点按公众号文章，直接进入阅读页。", true);
-        add(page, text("在 LSPosed 的模块作用域中勾选应用，重启对应应用后生效。", 13, muted, false), 15);
+        rule(rules, "微信文章与扫码", "公众号文章直接进入阅读页。扫码、授权和支付由微信处理。", true);
+        add(page, text("勾选作用域后，LSPosed 会在对应应用下次启动新进程时加载模块。", 13, muted, false), 15);
     }
 
     private void preview(View source) {

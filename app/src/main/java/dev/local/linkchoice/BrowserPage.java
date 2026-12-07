@@ -20,6 +20,7 @@ import de.robv.android.xposed.XposedBridge;
 final class BrowserPage {
     static final String INTERNAL = "dev.local.linkchoice.internal";
     private static final String X = "dev.local.linkchoice.tapX", Y = "dev.local.linkchoice.tapY";
+    private static final String WECHAT_LINK_TAP = "dev.local.linkchoice.wechatLinkTap";
     private final String host;
     private final WeakHashMap<Activity, Intent> scheduled = new WeakHashMap<>();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -61,13 +62,17 @@ final class BrowserPage {
         if (SystemClock.uptimeMillis() <= (Long) expires) target.putExtra(INTERNAL, true);
     }
 
+    static boolean wechatBrowser(ComponentName target) {
+        if (target == null || !WebRoute.WECHAT.equals(target.getPackageName())) return false;
+        String c = target.getClassName();
+        return c.equals(WebRoute.WECHAT + ".plugin.webview.ui.tools.MMWebViewUI")
+                || c.equals(WebRoute.WECHAT + ".plugin.webview.ui.tools.WebViewUI");
+    }
+
     private boolean browser(ComponentName target) {
         if (target == null || !host.equals(target.getPackageName())) return false;
         String c = target.getClassName();
-        if (WebRoute.WECHAT.equals(host)) {
-            return c.equals(host + ".plugin.webview.ui.tools.MMWebViewUI")
-                    || c.equals(host + ".plugin.webview.ui.tools.WebViewUI");
-        }
+        if (WebRoute.WECHAT.equals(host)) return wechatBrowser(target);
         return c.equals(host + ".activity.QQBrowserActivity")
                 || c.equals(host + ".activity.QQBrowserActivityInMain");
     }
@@ -100,6 +105,12 @@ final class BrowserPage {
                 if (target == null || target.getComponent() == null) return;
                 ComponentName to = target.getComponent();
                 if (!host.equals(to.getPackageName()) || !(browser(to) || DELEGATE.equals(to.getClassName()))) return;
+                boolean noResult = call.args.length > 5 && Integer.valueOf(-1).equals(call.args[5]);
+                if (WebRoute.WECHAT.equals(host)) {
+                    Activity source = from != null ? from : owner.lastTouchedActivity();
+                    if (!noResult || !owner.wechatChatTap(source)) return;
+                    target.putExtra(WECHAT_LINK_TAP, true);
+                }
                 Intent forwarding = creatingDelegate.get();
                 if (delegate(from) || forwarding != null) {
                     Intent prior = forwarding != null ? forwarding : from.getIntent();
@@ -112,19 +123,18 @@ final class BrowserPage {
                     }
                 } else {
                     if (WebRoute.QQ.equals(host)) markQqLaunch(from != null ? from : owner.lastTouchedActivity(), target);
-                    Point tap = owner.recentTap();
+                    Point tap = owner.tapFor(from != null ? from : owner.lastTouchedActivity(), null);
                     if (tap != null) {
                         target.putExtra(X, tap.x);
                         target.putExtra(Y, tap.y);
                     }
                     if (owner.alreadyChoseInternal(target)) target.putExtra(INTERNAL, true);
-                    if (WebRoute.WECHAT.equals(host) && !target.getBooleanExtra(INTERNAL, false)
-                            && tap != null && Looper.myLooper() == Looper.getMainLooper()
-                            && call.args.length > 5 && Integer.valueOf(-1).equals(call.args[5])) {
+                    if (!target.getBooleanExtra(INTERNAL, false) && noResult
+                            && tap != null && Looper.myLooper() == Looper.getMainLooper()) {
                         Activity chat = from != null ? from : owner.lastTouchedActivity();
                         if (chat == null || browser(chat.getComponentName()) || chat.getWindow() == null) return;
                         Uri url = WebRoute.read(host, target);
-                        if (url == null || WebRoute.wechatArticle(url)) return;
+                        if (url == null || WebRoute.keepInApp(host, url)) return;
                         Intent internal = new Intent(target).putExtra(INTERNAL, true);
                         Object[] args = call.args.clone();
                         for (int i = 0; i < args.length; i++) if (args[i] == target) args[i] = internal;
@@ -157,6 +167,7 @@ final class BrowserPage {
     private void schedule(Activity a, Intent intent) {
         if (intent == null || !browser(a.getComponentName()) || scheduled.get(a) == intent) return;
         scheduled.put(a, intent);
+        if (WebRoute.WECHAT.equals(host) && !intent.getBooleanExtra(WECHAT_LINK_TAP, false)) return;
         if (!intent.getBooleanExtra(INTERNAL, false)) ui.post(() -> offer(a, intent, 0));
     }
 
@@ -166,7 +177,7 @@ final class BrowserPage {
             View root = a.getWindow().getDecorView();
             Uri address = WebRoute.read(host, intent);
             if (address == null && root.hasWindowFocus()) address = pageUrl(root);
-            if (WebRoute.WECHAT.equals(host) && WebRoute.wechatArticle(address)) return;
+            if (WebRoute.keepInApp(host, address)) return;
             if (address != null && root.hasWindowFocus()) {
                 Point tap = intent.hasExtra(X) ? new Point(intent.getIntExtra(X, 0), intent.getIntExtra(Y, 0)) : null;
                 final Uri url = address;
@@ -182,19 +193,19 @@ final class BrowserPage {
                     }
                 })) {
                     intent.putExtra(INTERNAL, true);
-                    XposedBridge.log("LinkChoice 1.1.1: menu " + host + " browser");
+                    XposedBridge.log("LinkChoice 1.2: menu " + host + " browser");
                     return;
                 }
             }
             if (attempt < 16) ui.postDelayed(() -> offer(a, intent, attempt + 1), 250);
-            else XposedBridge.log("LinkChoice 1.1.1: " + host + " browser no menu focus=" + root.hasWindowFocus()
+            else XposedBridge.log("LinkChoice 1.2: " + host + " browser no menu focus=" + root.hasWindowFocus()
                     + " url=" + (address != null));
         } catch (RuntimeException ignored) {
-            XposedBridge.log("LinkChoice 1.1.1: browser read failed " + ignored.getClass().getSimpleName());
+            XposedBridge.log("LinkChoice 1.2: browser read failed " + ignored.getClass().getSimpleName());
         }
     }
 
-    private static Uri pageUrl(View v) {
+    private Uri pageUrl(View v) {
         if (v.getVisibility() != View.VISIBLE) return null;
         for (Class<?> type = v.getClass(); type != null && type != View.class; type = type.getSuperclass()) {
             String name = type.getName();
@@ -202,7 +213,7 @@ final class BrowserPage {
                     || name.equals("com.tencent.xweb.WebView") || name.equals("com.tencent.biz.pubaccount.CustomWebView")) {
                 try {
                     Object url = type.getMethod("getUrl").invoke(v);
-                    if (url instanceof String) return WebRoute.webUri((String) url);
+                    if (url instanceof String) return WebRoute.webUri(host, (String) url);
                 } catch (ReflectiveOperationException | RuntimeException ignored) { }
                 break;
             }
