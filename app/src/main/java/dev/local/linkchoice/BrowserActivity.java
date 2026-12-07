@@ -36,9 +36,13 @@ public final class BrowserActivity extends Activity {
     }
 
     static void openDefault(Activity source, Uri address) {
+        openSelected(source, defaultBrowser(source, address));
+    }
+
+    // Both external menu rows represent the same explicit foreground user gesture.
+    static void openSelected(Activity source, Intent open) {
         if (WebRoute.QQ.equals(source.getPackageName())) {
-            // The menu choice is the user gesture. Ask Android to deliver that one browser launch.
-            Intent open = defaultBrowser(source, address).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent selected = PendingIntent.getActivity(source, 0, open,
                     PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             try {
@@ -47,7 +51,7 @@ public final class BrowserActivity extends Activity {
                 source.startActivity(open);
             }
         } else {
-            source.startActivity(defaultBrowser(source, address));
+            source.startActivity(open);
         }
     }
 

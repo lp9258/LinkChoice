@@ -31,7 +31,7 @@ final class LinkMenu {
     // Private keyed tags on the host decor coordinate every hook, including separate class loaders.
     private static final int GESTURE_TAG = 0x6c430101;
     private static final int MENU_TAG = 0x6c430102;
-    enum Choice { INTERNAL, EXTERNAL, COPY, CANCEL }
+    enum Choice { INTERNAL, EXTERNAL, COPY, CANCEL, APP }
     interface Listener { void choose(Choice choice); }
 
     static void onTouchDown(Activity activity, long downTime) {
@@ -81,9 +81,30 @@ final class LinkMenu {
             card.setOrientation(LinearLayout.VERTICAL);
             int inset = dp(activity, 5);
             card.setPadding(inset, inset, inset, inset);
+            boolean ownPage = BrowserActivity.PACKAGE.equals(activity.getPackageName());
+            RuleBook.Rule rule = RuleBook.match(ownPage ? RuleBook.local(activity) : RuleBook.hostRules, url);
+            android.content.pm.ResolveInfo target = RuleBook.target(activity, url, rule);
+            if (target != null) {
+                android.content.pm.PackageManager pm = activity.getPackageManager();
+                String name = target.activityInfo.applicationInfo.loadLabel(pm).toString();
+                TextView app = addRow(card, "用 " + name + " 打开", Choice.APP, dark, dialog, choice -> {
+                    try {
+                        BrowserActivity.openSelected(activity, RuleBook.targetIntent(url, rule)
+                                .setClassName(rule.pkg, target.activityInfo.name));
+                        listener.choose(choice);
+                    } catch (RuntimeException unavailable) {
+                        Toast.makeText(activity, name + " 未能打开此链接", Toast.LENGTH_SHORT).show();
+                        listener.choose(Choice.CANCEL);
+                    }
+                });
+                Drawable icon = target.activityInfo.applicationInfo.loadIcon(pm);
+                icon.setBounds(0, 0, dp(activity, 21), dp(activity, 21));
+                app.setCompoundDrawables(icon, null, null, null);
+                divider(card, dark);
+            }
             addRow(card, "内置打开", Choice.INTERNAL, dark, dialog, listener);
             divider(card, dark);
-            TextView browserRow = addRow(card, "默认浏览器打开", Choice.EXTERNAL, dark, dialog, listener);
+            addRow(card, "默认浏览器打开", Choice.EXTERNAL, dark, dialog, listener);
             divider(card, dark);
             addRow(card, "复制链接", Choice.COPY, dark, dialog, choice -> {
                 try {
@@ -95,8 +116,8 @@ final class LinkMenu {
                     Toast.makeText(activity, "复制失败，请重试", Toast.LENGTH_SHORT).show();
                 }
             });
-            browserRow.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-            int preferredWidth = Math.max(dp(activity, 184), browserRow.getMeasuredWidth() + inset * 2);
+            card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int preferredWidth = Math.max(dp(activity, 184), card.getMeasuredWidth());
             card.measure(View.MeasureSpec.makeMeasureSpec(Math.min(area.width(), preferredWidth), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(area.height(), View.MeasureSpec.AT_MOST));
             int width = card.getMeasuredWidth(), height = card.getMeasuredHeight();

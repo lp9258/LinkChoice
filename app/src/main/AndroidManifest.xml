@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
@@ -11,9 +15,10 @@
             <data android:scheme="http" />
         </intent>
     </queries>
-    <application android:label="链接打开方式" android:icon="@drawable/ic_link"
+    <application android:label="链接打开方式" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.Dialog.Alert">
         <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data android:name="xposedsharedprefs" android:value="true" />
         <meta-data android:name="xposedminversion" android:value="82" />
         <meta-data android:name="xposeddescription" android:value="点按网页链接，选择内置打开、默认浏览器打开或复制链接。" />
         <meta-data android:name="xposedscope" android:resource="@array/recommended_scope" />

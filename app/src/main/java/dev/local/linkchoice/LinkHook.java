@@ -34,6 +34,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
     private boolean resumingSpan;
     private boolean loggedMatch;
     private QqWebWarmup qqWarmup;
+    private HostRuleSync rules;
     private final WeakHashMap<View, WeakReference<Activity>> qqWindows = new WeakHashMap<>();
 
     @Override public void handleLoadPackage(XC_LoadPackage.LoadPackageParam app) {
@@ -41,12 +42,13 @@ public final class LinkHook implements IXposedHookLoadPackage {
                 || BrowserActivity.PACKAGE.equals(app.packageName)) return;
         if (WebRoute.WECHAT.equals(app.packageName) && !WebRoute.WECHAT.equals(app.processName)
                 && !app.processName.startsWith(WebRoute.WECHAT + ":tools")) return;
-        XposedBridge.log("LinkChoice 1.2: loaded " + app.processName);
+        XposedBridge.log("LinkChoice: loaded " + app.processName);
         if (WebRoute.QQ.equals(app.packageName) && WebRoute.QQ.equals(app.processName)) qqWarmup = new QqWebWarmup();
         LinkSpans spans = new LinkSpans(this);
         XposedHelpers.findAndHookMethod(Application.class, "attach", Context.class, new XC_MethodHook() {
             @Override protected void afterHookedMethod(MethodHookParam call) {
                 Context host = (Context) call.args[0];
+                rules = new HostRuleSync();
                 spans.install(host.getPackageName(), host.getClassLoader());
                 if (WebRoute.TELEGRAM.equals(host.getPackageName())) TelegramLinks.install(host, LinkHook.this);
             }
@@ -90,7 +92,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
     private void match(String route) {
         if (!loggedMatch) {
             loggedMatch = true;
-            XposedBridge.log("LinkChoice 1.2: menu " + route);
+            XposedBridge.log("LinkChoice: menu " + route);
         }
     }
 
@@ -111,6 +113,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
         int action = e.getActionMasked();
         if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP) return;
         if (action == MotionEvent.ACTION_DOWN && (lastDown != e.getDownTime() || touched.get() != a)) {
+            if (rules != null) rules.refresh();
             BrowserPage.clearQqInternal(a);
             lastDown = e.getDownTime();
             internalUrl = null;
@@ -126,6 +129,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
     }
 
     void afterResume(Activity activity) {
+        if (rules != null) rules.refresh();
         if (WebRoute.QQ.equals(activity.getPackageName()) && activity.getWindow() != null)
             qqWindows.put(activity.getWindow().getDecorView(), new WeakReference<>(activity));
         if (WebRoute.WECHAT.equals(activity.getPackageName())) {
@@ -224,7 +228,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
                         if (choice == LinkMenu.Choice.INTERNAL && BrowserPage.supports(context.getPackageName())) {
                             ((Intent) args[intentIndex]).putExtra(BrowserPage.INTERNAL, true);
                         }
-                        if (choice == LinkMenu.Choice.CANCEL || choice == LinkMenu.Choice.COPY) {
+                        if (choice == LinkMenu.Choice.CANCEL || choice == LinkMenu.Choice.COPY || choice == LinkMenu.Choice.APP) {
                             if (wantsResult) returnCanceled(activity, intentIndex == 0 ? null : (String) args[0],
                                     (int) args[requestIndex]);
                             return;

@@ -65,7 +65,8 @@ final class WebRoute {
     static boolean bareAddress(String pkg, String text) {
         if (text == null) return false;
         if (text.regionMatches(true, 0, "www.", 0, 4)) return true;
-        if (!QQ.equals(pkg) || text.isEmpty() || !Character.isLetterOrDigit(text.charAt(0))) return false;
+        if (!(QQ.equals(pkg) || WECHAT.equals(pkg)) || text.isEmpty()
+                || !Character.isLetterOrDigit(text.charAt(0))) return false;
         int dot = text.indexOf('.');
         if (dot < 1) return false;
         for (int i = 0; i < dot; i++) {

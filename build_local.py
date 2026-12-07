@@ -30,7 +30,7 @@ def build(source, android, tools, jdk, key, alias, output):
         aapt = tools / ("aapt2" + ext)
         run(aapt, "compile", "--dir", main / "res", "-o", work / "resources.zip")
         run(aapt, "link", "-I", android, "--manifest", work / "AndroidManifest.xml",
-            "--version-code", "14", "--version-name", "1.2", "--min-sdk-version", "27",
+            "--version-code", "16", "--version-name", "1.3-preview.2", "--min-sdk-version", "27",
             "--target-sdk-version", "35", "-A", main / "assets", "-o", work / "base.apk",
             work / "resources.zip")
         classes = work / "classes"

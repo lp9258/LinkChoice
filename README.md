@@ -4,6 +4,14 @@
 
 [下载 1.2 安装包](https://github.com/lp9258/LinkChoice/releases/download/v1.2/LinkChoice-1.2.apk) · [查看 1.2 版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.2)
 
+## 1.3-preview.2 预览版
+
+[下载预览版 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.3-preview.2/LinkChoice-1.3-preview.2.apk) · [预发布说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.3-preview.2)
+
+- **概览**显示 LSPosed 配置接口的连接状态，以及跳转规则是否已同步。
+- **规则**支持按域名或路径指定目标应用。可以按应用名或包名搜索，也可以手动填写包名。预置的 GitHub 规则会在目标应用可接收链接时，把「用 GitHub 打开」放在菜单首行。
+- **试链**可以输入网址、选择模拟来源并预览菜单。公众号文章、扫码支付等专用入口继续沿用原应用流程。
+
 ## 安装与启用
 
 需要 Android 8.1 或更高版本，以及已正常工作的 LSPosed。
@@ -42,5 +50,5 @@
 项目使用 JDK 17、Android SDK 35 和 Build Tools 35.0.0。可以用 Android Studio 打开项目，也可以使用 Python 脚本构建签名 APK。使用自己的签名文件，将口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`。
 
 ```text
-python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.2.apk
+python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.3-preview.2.apk
 ```

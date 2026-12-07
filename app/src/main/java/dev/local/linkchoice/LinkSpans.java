@@ -67,7 +67,8 @@ final class LinkSpans {
                 // Some apps attach the action to the label itself instead of creating a span.
                 if (view instanceof EditText || !view.hasOnClickListeners() || value.length() < 4) return;
                 String pkg = view.getContext().getPackageName();
-                if (!WebRoute.QQ.equals(pkg) && !value.subSequence(0, 4).toString().equalsIgnoreCase("www.")) return;
+                if (!WebRoute.QQ.equals(pkg) && !WebRoute.WECHAT.equals(pkg)
+                        && !value.subSequence(0, 4).toString().equalsIgnoreCase("www.")) return;
                 Layout layout = view.getLayout();
                 float x = event.getX() - view.getTotalPaddingLeft() + view.getScrollX();
                 float y = event.getY() - view.getTotalPaddingTop() + view.getScrollY();
