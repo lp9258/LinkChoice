@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "click": [
+    {"match": "github.com", "package": "com.github.android"},
+    {"match": "xiaohongshu.com", "package": "com.xingin.xhs"},
+    {"match": "xhslink.com", "package": "com.xingin.xhs"},
+    {"match": "bilibili.com", "package": "tv.danmaku.bili"},
+    {"match": "b23.tv", "package": "tv.danmaku.bili"},
+    {"match": "bili2233.cn", "package": "tv.danmaku.bili"},
+    {"match": "pan.baidu.com", "package": "com.baidu.netdisk"},
+    {"match": "115cdn.com", "package": "com.ylmf.androidclient"},
+    {"match": "share.123pan.cn", "package": "com.mfcloudcalculate.networkdisk"},
+    {"match": "mp.weixin.qq.com", "package": "com.tencent.mm"},
+    {"match": "coolapk.com", "package": "com.coolapk.market"},
+    {"match": "t.me", "package": "org.telegram.messenger"},
+    {"match": "telegram.me", "package": "org.telegram.messenger"}
+  ],
+  "copy": [
+    {"match": "github.com", "package": "com.github.android"},
+    {"match": "xiaohongshu.com", "package": "com.xingin.xhs"},
+    {"match": "xhslink.com", "package": "com.xingin.xhs"},
+    {"match": "bilibili.com", "package": "tv.danmaku.bili"},
+    {"match": "b23.tv", "package": "tv.danmaku.bili"},
+    {"match": "bili2233.cn", "package": "tv.danmaku.bili"},
+    {"match": "pan.baidu.com", "package": "com.baidu.netdisk"},
+    {"match": "115cdn.com", "package": "com.ylmf.androidclient"},
+    {"match": "share.123pan.cn", "package": "com.mfcloudcalculate.networkdisk"},
+    {"match": "mp.weixin.qq.com", "package": "com.tencent.mm"},
+    {"match": "coolapk.com", "package": "com.coolapk.market"},
+    {"match": "t.me", "package": "org.telegram.messenger"},
+    {"match": "telegram.me", "package": "org.telegram.messenger"},
+    {"match": "【小红书】", "package": "com.xingin.xhs"},
+    {"match": "【哔哩哔哩】", "package": "tv.danmaku.bili"},
+    {"match": "百度网盘分享的文件", "package": "com.baidu.netdisk"},
+    {"match": "「115生活」", "package": "com.ylmf.androidclient"},
+    {"match": "「123云盘」", "package": "com.mfcloudcalculate.networkdisk"}
+  ]
+}
