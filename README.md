@@ -2,7 +2,7 @@
 
 在所选应用里点按网页链接，从链接旁的菜单选择「内置打开」「默认浏览器打开」或「复制链接」。支持 QQ、微信、酷安和官方 Telegram 的常用链接入口。
 
-[下载 1.2 安装包](https://github.com/lp9258/LinkChoice/releases/download/v1.2/LinkChoice-1.2.apk) · [查看 1.2 版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.2)
+[下载 1.3 安装包](https://github.com/lp9258/LinkChoice/releases/download/v1.3/LinkChoice-1.3.apk) · [查看 1.3 版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.3)
 
 ## 安装与启用
 
