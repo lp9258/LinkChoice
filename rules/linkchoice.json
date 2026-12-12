@@ -15,7 +15,7 @@
     {"match": "mp.weixin.qq.com", "package": "com.tencent.mm"},
     {"match": "coolapk.com", "package": "com.coolapk.market"},
     {"match": "t.me", "package": "org.telegram.messenger"},
-    {"match": "telegram.me", "package": "org.telegram.messenger"}
+    {"match": "telegram.me", "package": "org.telegram.messenger"},
     {"match": "aliyundrive.com", "package": "com.alicloud.databox"},
     {"match": "guangyapan.com", "package": "com.guangshanyun.pan"},
     {"match": "3.cn", "package": "com.jingdong.app.mall"},
