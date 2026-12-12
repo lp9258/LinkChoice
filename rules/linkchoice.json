@@ -26,6 +26,7 @@
   "exclude": {
     "com.tencent.mobileqq": [
       "pd.qq.com",
+      "accounts.qq.com",
       "qun.qq.com",
       "qm.qq.com",
       "qzone.qq.com",
