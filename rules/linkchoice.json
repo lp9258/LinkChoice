@@ -8,14 +8,23 @@
     {"match": "b23.tv", "package": "tv.danmaku.bili"},
     {"match": "bili2233.cn", "package": "tv.danmaku.bili"},
     {"match": "pan.baidu.com", "package": "com.baidu.netdisk"},
+    {"match": "115.com", "package": "com.ylmf.androidclient"},
     {"match": "115cdn.com", "package": "com.ylmf.androidclient"},
+    {"match": "quark.cn", "package": "com.quark.clouddrive"},
     {"match": "share.123pan.cn", "package": "com.mfcloudcalculate.networkdisk"},
     {"match": "mp.weixin.qq.com", "package": "com.tencent.mm"},
     {"match": "coolapk.com", "package": "com.coolapk.market"},
     {"match": "t.me", "package": "org.telegram.messenger"},
     {"match": "telegram.me", "package": "org.telegram.messenger"}
+    {"match": "aliyundrive.com", "package": "com.alicloud.databox"},
+    {"match": "guangyapan.com", "package": "com.guangshanyun.pan"},
+    {"match": "3.cn", "package": "com.jingdong.app.mall"},
+    {"match": "jd.com", "package": "com.jingdong.app.mall"},
+    {"match": "e.tb.cn", "package": "com.taobao.taobao"}
   ],
   "copy": [
+    {"match": "【淘宝】", "package": "com.taobao.taobao"}, 
+    {"match": "【京东】", "package": "com.jingdong.app.mall"}, 
     {"match": "【小红书】", "package": "com.xingin.xhs"},
     {"match": "【哔哩哔哩】", "package": "tv.danmaku.bili"},
     {"match": "百度网盘分享的文件", "package": "com.baidu.netdisk"},
@@ -27,6 +36,8 @@
     "com.tencent.mobileqq": [
       "pd.qq.com",
       "accounts.qq.com",
+      "ti.qq.com",
+      "club.vip.qq.com",
       "qun.qq.com",
       "qm.qq.com",
       "qzone.qq.com",
