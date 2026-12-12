@@ -22,5 +22,33 @@
     {"match": "「115生活」", "package": "com.ylmf.androidclient"},
     {"match": "115cdn.com  访问码", "package": "com.ylmf.androidclient"},
     {"match": "「123云盘」", "package": "com.mfcloudcalculate.networkdisk"}
-  ]
+  ],
+  "exclude": {
+    "com.tencent.mobileqq": [
+      "pd.qq.com",
+      "qun.qq.com",
+      "qm.qq.com",
+      "qzone.qq.com",
+      "mail.qq.com",
+      "exmail.qq.com",
+      "mail.foxmail.com"
+    ],
+    "com.tencent.mm": [
+      "mp.weixin.qq.com/s",
+      "mp.weixin.qq.com/mp/appmsg/show",
+      "mp.weixin.qq.com/mp/appmsgalbum",
+      "tenpay.com",
+      "pay.weixin.qq.com",
+      "payapp.weixin.qq.com",
+      "wechatpay.cn",
+      "wechatpay.com.cn"
+    ],
+    "com.coolapk.market": [
+      "coolapk.com"
+    ],
+    "org.telegram.messenger": [
+      "t.me",
+      "telegram.me"
+    ]
+  }
 }
