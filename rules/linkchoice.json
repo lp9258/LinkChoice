@@ -130,24 +130,12 @@
   ],
   "exclude": {
     "com.tencent.mobileqq": [
-      "pd.qq.com",
-      "accounts.qq.com",
-      "ti.qq.com",
-      "club.vip.qq.com",
-      "qun.qq.com",
-      "qm.qq.com",
-      "qzone.qq.com",
-      "mail.qq.com",
-      "exmail.qq.com",
+      "qq.com",
       "mail.foxmail.com"
     ],
     "com.tencent.mm": [
-      "mp.weixin.qq.com/s",
-      "mp.weixin.qq.com/mp/appmsg/show",
-      "mp.weixin.qq.com/mp/appmsgalbum",
+      "weixin.qq.com",
       "tenpay.com",
-      "pay.weixin.qq.com",
-      "payapp.weixin.qq.com",
       "wechatpay.cn",
       "wechatpay.com.cn"
     ],
