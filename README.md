@@ -55,21 +55,17 @@
 
 <table>
   <tr>
-    <td align="center" width="25%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home-light.jpg" alt="首页（浅色模式）" width="190" /><br/>
-      <sub><b>首页 · 浅色模式</b></sub>
+    <td align="center" width="33.3%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home.jpg" alt="模块首页" width="240" /><br/>
+      <sub><b>模块首页</b></sub>
     </td>
-    <td align="center" width="25%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home-dark.jpg" alt="首页（深色模式）" width="190" /><br/>
-      <sub><b>首页 · 深色模式</b></sub>
+    <td align="center" width="33.3%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/apps-page.jpg" alt="作用域与应用管理" width="240" /><br/>
+      <sub><b>作用域与应用管理</b></sub>
     </td>
-    <td align="center" width="25%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/rules-page.jpg" alt="目标应用与规则管理" width="190" /><br/>
+    <td align="center" width="33.3%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/rules-page.jpg" alt="目标应用与规则管理" width="240" /><br/>
       <sub><b>规则管理</b></sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/theme-picker.jpg" alt="八种主题色" width="190" /><br/>
-      <sub><b>八种主题色</b></sub>
     </td>
   </tr>
 </table>
