@@ -2,16 +2,31 @@
 
 在 QQ、微信、Telegram 等应用里点开链接时，自己选用哪个应用打开。复制一整段分享文案，也可以保留原文和访问码，再点一下跳到对应应用。
 
-**[下载 v1.6 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.6/LinkChoice-1.6.apk)** · [版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.6) · [云端规则](rules/linkchoice.json) · [反馈问题](https://github.com/lp9258/LinkChoice/issues)
+**[下载 v1.7 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.7/LinkChoice-1.7.apk)** · [版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.7) · [LSPosed 仓库](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice) · [云端规则](rules/linkchoice.json) · [反馈问题](https://github.com/lp9258/LinkChoice/issues)
 
 > **首次安装显示 0/0 是正常的。** 安装包不内置规则，也不会在首次启动时自动下载。想用现成规则，点「首页 → 同步云端规则」。也可以只创建自己需要的规则。
 
-## v1.6 更新
+## v1.7 更新
 
-- 链接菜单跟随来源应用的深浅模式，支持 QQ 独立夜间模式。
-- 云端和自定义规则分开管理。同步会显示新增、更新和移除数量，保留自定义规则与相同匹配词的启用状态。
-- 新版链环箭头图标支持八种主题色。桌面名称随应用语言显示「链选」或「LinkChoice」，应用内仍叫 LinkChoice。切换语言或主题色后，离开应用时再更新桌面图标。
-- 首页精简了同步提示。「应用」页的小米复制建议只响应右侧开关，保留箭头，避免误触。
+### ✨ 新增
+- 全新液态玻璃链接菜单，支持背景模糊、玻璃高光与动态圆角。
+- 新增弹性拖拽交互，支持跟手拉伸、滑动选择和松手回弹。
+- 新增流畅的展开与收回动效，菜单沿原路径收回。
+
+### ⚡ 优化
+- 提升菜单响应速度，减少点击后的等待时间。
+- 优化动画渲染性能，降低功耗，静止时停止重绘。
+- 改善深浅色模式下的菜单显示效果。
+- 保留原有菜单尺寸与定位逻辑。
+
+### 🐛 修复
+- 修复菜单消失时可能出现的残影及卡顿问题。
+- 修复快速滑动时选项高亮重叠的问题。
+
+### ⚠️ 重要说明
+为适配 LSPosed 模块仓库，包名已更改为 `io.github.lp9258.linkchoice`。
+
+本版本无法覆盖安装旧版，请停用旧模块，重新启用新版并配置作用域。旧版数据不会自动迁移，请重新同步云端规则。
 
 ## 开始使用
 
@@ -71,7 +86,7 @@
 使用 JDK 17、Android SDK 35 和 Build Tools 35.0.0。可用 Android Studio 打开项目，也可用 Python 脚本构建签名 APK。请使用自己的签名文件，将口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`。
 
 ```text
-python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.6.apk
+python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.7.apk
 ```
 
 ## 致敬
