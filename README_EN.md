@@ -35,15 +35,15 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/click-menu.jpg" alt="Liquid Glass Link Menu" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/click-menu.jpg" alt="Liquid Glass Link Menu" width="240" /><br/>
       <sub><b>Liquid Glass Link Menu</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/copy-island.jpg" alt="Copy Jump · Xiaomi HyperIsland" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/copy-island.jpg" alt="Copy Jump · Xiaomi HyperIsland" width="240" /><br/>
       <sub><b>Copy Jump · Xiaomi HyperIsland</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/copy-icon.jpg" alt="Copy Jump · Floating Target Icon" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/copy-icon.jpg" alt="Copy Jump · Floating Target Icon" width="240" /><br/>
       <sub><b>Copy Jump · Floating Target Icon</b></sub>
     </td>
   </tr>
@@ -54,15 +54,15 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home.jpg" alt="Home" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/home.jpg" alt="Home" width="240" /><br/>
       <sub><b>Home</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/apps-page.jpg" alt="Scope & Apps" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/apps-page.jpg" alt="Scope & Apps" width="240" /><br/>
       <sub><b>Scope & Apps</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/rules-page.jpg" alt="Rule Manager" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/rules-page.jpg" alt="Rule Manager" width="240" /><br/>
       <sub><b>Rule Manager</b></sub>
     </td>
   </tr>
@@ -97,17 +97,17 @@ Target apps only need to be installed on your device — do **not** add them to 
 | Goal | Where to Configure |
 | :--- | :--- |
 | Show the link menu when tapping links in QQ | **Apps** → Add QQ to scope |
-| Offer GitHub when tapping GitHub links | **Rules → Click Jump** → Add `github.com` under GitHub |
-| Prompt to open 115 when copying share text with a passcode | **Rules → Copy Jump** → Add `115cdn.com && 访问码` under 115 |
+| Offer GitHub when tapping GitHub links | **Rules → Tap** → Add `github.com` under GitHub |
+| Prompt to open 115 when copying share text with a passcode | **Rules → Copy** → Add `115cdn.com && 访问码` under 115 |
 | Let QQ handle QQ Channel links natively | **Apps → QQ** → Add excluded domain `pd.qq.com` (click only) |
 
 ---
 
 ## Advanced Usage & Privacy
 
-- **Custom Menu Order**: The menu includes *In-app Open*, *Default Browser*, *Copy Link*, and matched target apps. Reorder them in **Settings → Popup Item Order**.
+- **Custom Menu Order**: The menu includes *Open here*, *Open in browser*, *Copy link*, and matched target apps. Reorder them in **Settings → Popup Item Order**.
 - **Multi-Keyword Copy Rules**: Separate keywords with two spaces or ` && ` (with spaces on both sides). All keywords must match in any order, even across line breaks.
-- **Quick Module Reload**: Long-press a single app on the **Apps** tab and choose **Restart**, or tap **Quick Refresh** on the Home tab to batch-restart active scoped apps (requires Root; save any drafts first).
+- **Quick Module Reload**: Long-press a single app on the **Apps** tab and choose **Restart**, or tap **Refresh** on the Home tab to batch-restart active scoped apps (requires Root; save any drafts first).
 - **Privacy**: Copy detection runs locally in the foreground of scoped apps — no background clipboard polling, no storage, and no upload of copied text. Network requests are only made when manually syncing rules, checking for updates, or resolving supported short links.
 
 <details>
