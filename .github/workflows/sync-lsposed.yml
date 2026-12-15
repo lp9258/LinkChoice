@@ -1,0 +1,237 @@
+name: Sync to LSPosed Module Repo
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要同步的 Release Tag（留空则自动同步最新 Release）"
+        required: false
+        type: string
+      sync_docs_only:
+        description: "仅同步 README.md 和 SUMMARY，不同步 Release"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: sync-lsposed
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.release.draft == false
+    env:
+      SOURCE_REPO: lp9258/LinkChoice
+      TARGET_REPO: Xposed-Modules-Repo/io.github.lp9258.linkchoice
+      EXPECTED_PACKAGE: io.github.lp9258.linkchoice
+      LSPOSED_REPO_TOKEN: ${{ secrets.LSPOSED_REPO_TOKEN }}
+
+    steps:
+      - name: Check LSPOSED_REPO_TOKEN secret
+        run: |
+          if [ -z "$LSPOSED_REPO_TOKEN" ]; then
+            echo "::error::Missing secret LSPOSED_REPO_TOKEN. Create a Classic PAT with public_repo scope and add it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Sync README.md and SUMMARY to LSPosed repo
+        run: |
+          git clone "https://x-access-token:${LSPOSED_REPO_TOKEN}@github.com/${TARGET_REPO}.git" /tmp/lsposed-repo
+
+          python3 - <<'PY'
+          import os, re, pathlib
+
+          src_repo = os.environ["SOURCE_REPO"]
+          target_dir = pathlib.Path("/tmp/lsposed-repo")
+
+          # Sync README.md and rewrite relative links to full GitHub URLs
+          readme_src = pathlib.Path("README.md")
+          if readme_src.is_file():
+              text = readme_src.read_text(encoding="utf-8")
+              def rewrite_link(m):
+                  prefix, url, suffix = m.group(1), m.group(2).strip(), m.group(3)
+                  if re.match(r"^(https?://|mailto:|#|/)", url, re.I):
+                      return m.group(0)
+                  clean = url.lstrip("./")
+                  return f"{prefix}https://github.com/{src_repo}/blob/main/{clean}{suffix}"
+              text = re.sub(r"(\[[^\]]*\]\()([^)\s]+)(\))", rewrite_link, text)
+              (target_dir / "README.md").write_text(text, encoding="utf-8")
+
+          # Sync SUMMARY (root SUMMARY takes precedence over .github/lsposed/SUMMARY)
+          for cand in [pathlib.Path("SUMMARY"), pathlib.Path(".github/lsposed/SUMMARY")]:
+              if cand.is_file():
+                  summary = cand.read_text(encoding="utf-8").strip() + "\n"
+                  (target_dir / "SUMMARY").write_text(summary, encoding="utf-8")
+                  break
+          PY
+
+          cd /tmp/lsposed-repo
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md SUMMARY
+            git commit -m "chore: sync README.md and SUMMARY from ${SOURCE_REPO}"
+            git push origin HEAD:main
+          else
+            echo "README.md and SUMMARY are already up to date."
+          fi
+
+      - name: Download source release metadata and APK
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.sync_docs_only != true }}
+        id: source_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$EVENT_TAG" ]; then
+            TAG="$EVENT_TAG"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$(gh release view --repo "$SOURCE_REPO" --json tagName -q .tagName)"
+          fi
+
+          if [ -z "$TAG" ]; then
+            echo "::error::Could not determine source release tag."
+            exit 1
+          fi
+
+          echo "Syncing release tag: $TAG"
+          gh release view "$TAG" --repo "$SOURCE_REPO" --json body -q .body > /tmp/release_body.md
+          IS_PRERELEASE="$(gh release view "$TAG" --repo "$SOURCE_REPO" --json isPrerelease -q .isPrerelease)"
+
+          rm -rf /tmp/apk && mkdir -p /tmp/apk
+          gh release download "$TAG" --repo "$SOURCE_REPO" --pattern '*.apk' --dir /tmp/apk
+
+          APK_PATH="$(find /tmp/apk -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No .apk asset found in ${SOURCE_REPO} release ${TAG}."
+            exit 1
+          fi
+
+          echo "source_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=${APK_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Parse APK manifest metadata
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.sync_docs_only != true }}
+        id: apk_meta
+        env:
+          APK_PATH: ${{ steps.source_release.outputs.apk_path }}
+        run: |
+          python3 - <<'PY'
+          import os, re, glob, struct, zipfile, subprocess
+
+          apk_path = os.environ["APK_PATH"]
+          expected_pkg = os.environ["EXPECTED_PACKAGE"]
+          pkg = vcode = vname = None
+
+          # 1) Try aapt2 if available in Android SDK
+          aapt2_candidates = sorted(glob.glob(os.path.join(os.environ.get("ANDROID_HOME", "/usr/local/lib/android/sdk"), "build-tools", "*", "aapt2")))
+          if aapt2_candidates:
+              out = subprocess.check_output([aapt2_candidates[-1], "dump", "badging", apk_path], text=True, errors="ignore")
+              m = re.search(r"package:\s+name='([^']+)'\s+versionCode='(\d+)'\s+versionName='([^']+)'", out)
+              if m:
+                  pkg, vcode, vname = m.group(1), m.group(2), m.group(3)
+
+          # 2) Pure-Python binary AndroidManifest.xml fallback
+          if not (pkg and vcode and vname):
+              with zipfile.ZipFile(apk_path) as z:
+                  data = z.read("AndroidManifest.xml")
+              pos = 8
+              strings = []
+              while pos < len(data):
+                  ctype, hsize, csize = struct.unpack_from("<HHI", data, pos)
+                  if ctype == 0x0001:
+                      scount, stcount, flags, soff, st_off = struct.unpack_from("<IIIII", data, pos + 8)
+                      is_utf8 = bool(flags & (1 << 8))
+                      offsets = struct.unpack_from(f"<{scount}I", data, pos + 28)
+                      base = pos + soff
+                      for o in offsets:
+                          p = base + o
+                          if is_utf8:
+                              u16len = data[p]; p += 1
+                              if u16len & 0x80: p += 1
+                              u8len = data[p]; p += 1
+                              if u8len & 0x80: u8len = ((u8len & 0x7f) << 8) | data[p]; p += 1
+                              s = data[p:p + u8len].decode("utf-8", "ignore")
+                          else:
+                              slen = struct.unpack_from("<H", data, p)[0]; p += 2
+                              if slen & 0x8000: slen = ((slen & 0x7fff) << 16) | struct.unpack_from("<H", data, p)[0]; p += 2
+                              s = data[p:p + slen * 2].decode("utf-16le", "ignore")
+                          strings.append(s)
+                  elif ctype == 0x0102:
+                      ns, name, attr_start, attr_size, attr_count = struct.unpack_from("<IIHHH", data, pos + 16)
+                      tag = strings[name] if name < len(strings) else ""
+                      if tag == "manifest":
+                          ap = pos + 16 + 20
+                          for i in range(attr_count):
+                              ans, aname, araw, asize, azero, atype, adata = struct.unpack_from("<IIIHBBI", data, ap + i * 20)
+                              an = strings[aname] if aname < len(strings) else ""
+                              val = strings[araw] if araw != 0xffffffff and araw < len(strings) else str(adata)
+                              if an == "package":
+                                  pkg = val
+                              elif an == "versionCode":
+                                  vcode = str(adata)
+                              elif an == "versionName":
+                                  vname = val
+                          break
+                  pos += csize
+
+          if not (pkg and vcode and vname):
+              raise SystemExit(f"Failed to parse APK metadata: pkg={pkg}, versionCode={vcode}, versionName={vname}")
+          if pkg != expected_pkg:
+              raise SystemExit(f"Package mismatch: APK has '{pkg}', expected '{expected_pkg}'")
+
+          lsposed_tag = f"{vcode}-{vname}"
+          print(f"Parsed APK: package={pkg}, versionCode={vcode}, versionName={vname}, lsposed_tag={lsposed_tag}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"version_code={vcode}\n")
+              f.write(f"version_name={vname}\n")
+              f.write(f"lsposed_tag={lsposed_tag}\n")
+          PY
+
+      - name: Publish or update release on LSPosed repo
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.sync_docs_only != true }}
+        env:
+          GH_TOKEN: ${{ secrets.LSPOSED_REPO_TOKEN }}
+          LSPOSED_TAG: ${{ steps.apk_meta.outputs.lsposed_tag }}
+          VERSION_NAME: ${{ steps.apk_meta.outputs.version_name }}
+          APK_PATH: ${{ steps.source_release.outputs.apk_path }}
+          IS_PRERELEASE: ${{ steps.source_release.outputs.is_prerelease }}
+        run: |
+          PRERELEASE_FLAG=""
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$LSPOSED_TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+            echo "Updating existing release ${LSPOSED_TAG} on ${TARGET_REPO}..."
+            gh release upload "$LSPOSED_TAG" "$APK_PATH" --repo "$TARGET_REPO" --clobber
+            gh release edit "$LSPOSED_TAG" \
+              --repo "$TARGET_REPO" \
+              --title "$VERSION_NAME" \
+              --notes-file /tmp/release_body.md \
+              $PRERELEASE_FLAG
+          else
+            echo "Creating new release ${LSPOSED_TAG} on ${TARGET_REPO}..."
+            gh release create "$LSPOSED_TAG" "$APK_PATH" \
+              --repo "$TARGET_REPO" \
+              --target main \
+              --title "$VERSION_NAME" \
+              --notes-file /tmp/release_body.md \
+              --draft \
+              $PRERELEASE_FLAG
+            gh release edit "$LSPOSED_TAG" \
+              --repo "$TARGET_REPO" \
+              --draft=false
+          fi
