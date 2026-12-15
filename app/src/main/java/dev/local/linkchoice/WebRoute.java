@@ -12,22 +12,7 @@ final class WebRoute {
     static final String COOLAPK = "com.coolapk.market";
 
     static boolean keepInApp(String pkg, Uri url) {
-        if (url == null || url.getHost() == null) return false;
-        String host = url.getHost().toLowerCase(Locale.ROOT);
-        if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
-        if (COOLAPK.equals(pkg)) return domain(host, "coolapk.com");
-        if (TELEGRAM.equals(pkg)) return domain(host, "t.me");
-        if (WECHAT.equals(pkg)) return wechatArticle(url) || domain(host, "tenpay.com")
-                || domain(host, "pay.weixin.qq.com") || domain(host, "payapp.weixin.qq.com")
-                || domain(host, "wechatpay.cn") || domain(host, "wechatpay.com.cn");
-        String path = url.getPath();
-        return QQ.equals(pkg) && domain(host, "qun.qq.com") && path != null
-                && (path.equals("/mannounce") || path.startsWith("/mannounce/")
-                    || path.startsWith("/cgi-bin/announce/"));
-    }
-
-    private static boolean domain(String host, String name) {
-        return host.equals(name) || host.endsWith("." + name);
+        return url!=null && RouteOptions.excluded(pkg,null,url);
     }
 
     static boolean wechatChat(ComponentName activity) {
@@ -43,16 +28,35 @@ final class WebRoute {
         return name.startsWith(WECHAT + ".plugin.sns.ui.") || name.startsWith(WECHAT + ".plugin.fav.ui.");
     }
 
-    static boolean wechatArticle(Uri uri) {
-        if (uri == null || !"mp.weixin.qq.com".equalsIgnoreCase(uri.getHost())) return false;
-        String path = uri.getPath();
-        return path != null && (path.equals("/s") || path.startsWith("/s/")
-                || path.equals("/mp/appmsg/show") || path.equals("/mp/appmsgalbum"));
-    }
-
     static boolean articlePage(ComponentName target) {
         if (target == null || !WECHAT.equals(target.getPackageName())) return false;
         return target.getClassName().startsWith(WECHAT + ".plugin.brandservice.ui.timeline.preload.ui.TmplWebView");
+    }
+
+    static boolean qqMailPage(ComponentName name) {
+        if (name == null || !QQ.equals(name.getPackageName())) return false;
+        String type = name.getClassName().toLowerCase(Locale.ROOT);
+        return type.contains(".qqmail.") || type.contains(".mail.") || type.contains(".mailbox.")
+                || type.contains("mailactivity") || type.contains("mailboxactivity");
+    }
+
+    static boolean qqForward(Intent intent) {
+        Uri data=intent==null?null:intent.getData();
+        return data!=null && "mqqapi".equalsIgnoreCase(data.getScheme())
+                && "forward".equalsIgnoreCase(data.getHost()) && "/url".equals(data.getPath());
+    }
+
+    static boolean qqInternalIntent(Intent intent) {
+        if (intent==null) return false;
+        try {
+            if (qqMailPage(intent.getComponent())) return true;
+            if (intent.hasExtra("isQQMail")) {
+                Object flag=intent.getExtras().get("isQQMail");
+                if ("1".equals(String.valueOf(flag)) || "true".equalsIgnoreCase(String.valueOf(flag))) return true;
+            }
+            Uri url=read(QQ,intent);
+            return url!=null && keepInApp(QQ,url);
+        } catch (RuntimeException missingHostExtra) { return false; }
     }
     private static final String[] URL_KEYS = {
         "rawUrl", "url", "web_url", "webUrl", "webview_url", "targetUrl", "target_url", "loadUrl"
@@ -65,7 +69,8 @@ final class WebRoute {
     static boolean bareAddress(String pkg, String text) {
         if (text == null) return false;
         if (text.regionMatches(true, 0, "www.", 0, 4)) return true;
-        if (!QQ.equals(pkg) || text.isEmpty() || !Character.isLetterOrDigit(text.charAt(0))) return false;
+        if (!(QQ.equals(pkg) || WECHAT.equals(pkg)) || text.isEmpty()
+                || !Character.isLetterOrDigit(text.charAt(0))) return false;
         int dot = text.indexOf('.');
         if (dot < 1) return false;
         for (int i = 0; i < dot; i++) {
@@ -77,6 +82,7 @@ final class WebRoute {
 
     static Uri webUri(String pkg, String text) {
         if (text == null) return null;
+        if (QQ.equals(pkg) && text.startsWith("//")) text="https:"+text;
         boolean bare = bareAddress(pkg, text);
         Uri uri = Uri.parse(bare ? "https://" + text : text).normalizeScheme();
         String scheme = uri.getScheme();
@@ -113,6 +119,11 @@ final class WebRoute {
                 || page.endsWith("webpageactivity"))) return null;
 
         // Read only the address used by the web page, never a share payload or referrer.
+        // QQ copies the parent extras, including rawUrl, when opening a child browser.
+        if (QQ.equals(hostPackage)) {
+            Uri child=webUri(QQ,intent.getStringExtra("url"));
+            if(child!=null)return child;
+        }
         for (String key : URL_KEYS) {
             Uri uri = webUri(hostPackage, intent.getStringExtra(key));
             if (uri != null) return uri;

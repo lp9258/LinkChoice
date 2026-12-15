@@ -2,6 +2,9 @@
     <string-array name="recommended_scope">
         <item>com.tencent.mobileqq</item>
         <item>com.tencent.mm</item>
+        <item>com.coolapk.market</item>
+        <item>org.telegram.messenger</item>
+        <item>com.xiaomi.aicr</item>
     </string-array>
     <style name="RelayTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>

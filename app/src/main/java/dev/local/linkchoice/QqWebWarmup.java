@@ -1,6 +1,5 @@
 package dev.local.linkchoice;
 
-import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -20,15 +19,6 @@ final class QqWebWarmup {
     private static final ComponentName SERVICE = new ComponentName(WebRoute.QQ, WebRoute.QQ + ".webprocess.WebCoreService");
     private final Handler main = new Handler(Looper.getMainLooper());
     private long nextCheck;
-
-    void afterHomeResume(Activity activity) {
-        if (!activity.getComponentName().getClassName().equals(WebRoute.QQ + ".activity.SplashActivity")) return;
-        activity.getWindow().getDecorView().postOnAnimation(() -> {
-            if (!activity.isFinishing() && !activity.isDestroyed() && activity.getWindow().getDecorView().isShown()) {
-                prepare(activity);
-            }
-        });
-    }
 
     void prepare(Context source) {
         long now = SystemClock.uptimeMillis();

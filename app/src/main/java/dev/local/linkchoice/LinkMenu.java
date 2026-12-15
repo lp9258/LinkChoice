@@ -31,8 +31,24 @@ final class LinkMenu {
     // Private keyed tags on the host decor coordinate every hook, including separate class loaders.
     private static final int GESTURE_TAG = 0x6c430101;
     private static final int MENU_TAG = 0x6c430102;
-    enum Choice { INTERNAL, EXTERNAL, COPY, CANCEL }
+    enum Choice { INTERNAL, EXTERNAL, COPY, CANCEL, APP }
     interface Listener { void choose(Choice choice); }
+
+    private static boolean isNightMode(Activity activity) {
+        // QQ's in-app night switch does not necessarily change Android uiMode.
+        // Read its current flag on each menu open, never infer it from chat content.
+        if (WebRoute.QQ.equals(activity.getPackageName())) {
+            try {
+                Class<?> theme = Class.forName("com.tencent.mobileqq.utils.QQTheme", false, activity.getClassLoader());
+                Object night = theme.getMethod("isNowThemeIsNight").invoke(null);
+                if (night instanceof Boolean) return (Boolean) night;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+                // Older clients and some secondary processes only expose Android's configuration.
+            }
+        }
+        return (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
 
     static void onTouchDown(Activity activity, long downTime) {
         if (activity.getWindow() != null) activity.getWindow().getDecorView().setTag(GESTURE_TAG, downTime);
@@ -47,7 +63,26 @@ final class LinkMenu {
     }
 
     static boolean show(Activity activity, View sender, Point touch, Uri url, Object clickedSpan, Listener listener) {
+        String content = url.toString();
+        if (clickedSpan instanceof android.text.style.URLSpan) {
+            String original = ((android.text.style.URLSpan)clickedSpan).getURL();
+            if (original!=null) content=original;
+        } else if (clickedSpan!=null && sender instanceof TextView && ((TextView)sender).getText() instanceof android.text.Spanned) {
+            android.text.Spanned text=(android.text.Spanned)((TextView)sender).getText();
+            int start=text.getSpanStart(clickedSpan),end=text.getSpanEnd(clickedSpan);
+            if (start>=0 && end>start) {
+                String raw=text.subSequence(start,end).toString();
+                if (url.equals(WebRoute.webUri(activity.getPackageName(),raw))) content=raw;
+            }
+        }
+        return showContent(activity,sender,touch,content,url,clickedSpan,listener);
+    }
+
+    static boolean showContent(Activity activity, View sender, Point touch, String content, Uri url,
+                               Object clickedSpan, Listener listener) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+        if (WebRoute.keepInApp(activity.getPackageName(),url)
+                || RouteOptions.excluded(activity.getPackageName(),content,url)) return false;
         View host = activity.getWindow().getDecorView();
         Object gesture = host.getTag(GESTURE_TAG);
         long down = gesture instanceof Long ? (Long) gesture : -1;
@@ -69,38 +104,50 @@ final class LinkMenu {
         area.inset(margin, margin);
         if (area.isEmpty()) return false;
 
-        Dialog dialog = new Dialog(activity, android.R.style.Theme_Material_Light_Dialog_NoActionBar);
+        boolean dark = isNightMode(activity);
+        Dialog dialog = new Dialog(activity, dark ? android.R.style.Theme_Material_Dialog_NoActionBar
+                : android.R.style.Theme_Material_Light_Dialog_NoActionBar);
         Bundle claim = new Bundle();
         claim.putLong("down", down);
         claim.putBoolean("visible", true);
         host.setTag(MENU_TAG, claim);
         try {
-            boolean dark = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                    == Configuration.UI_MODE_NIGHT_YES;
             LinearLayout card = new LinearLayout(activity);
             card.setOrientation(LinearLayout.VERTICAL);
             int inset = dp(activity, 5);
             card.setPadding(inset, inset, inset, inset);
-            addRow(card, "内置打开", Choice.INTERNAL, dark, dialog, listener);
-            divider(card, dark);
-            TextView browserRow = addRow(card, "默认浏览器打开", Choice.EXTERNAL, dark, dialog, listener);
-            divider(card, dark);
-            addRow(card, "复制链接", Choice.COPY, dark, dialog, choice -> {
-                try {
-                    ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
-                    clipboard.setPrimaryClip(ClipData.newPlainText("链接", url.toString()));
-                    if (Build.VERSION.SDK_INT < 33) Toast.makeText(activity, "链接已复制", Toast.LENGTH_SHORT).show();
-                    listener.choose(choice);
-                } catch (RuntimeException failed) {
-                    Toast.makeText(activity, "复制失败，请重试", Toast.LENGTH_SHORT).show();
-                }
-            });
-            browserRow.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-            int preferredWidth = Math.max(dp(activity, 184), browserRow.getMeasuredWidth() + inset * 2);
+            boolean ownPage = BrowserActivity.PACKAGE.equals(activity.getPackageName());
+            RuleBook.Rule rule = RuleBook.match(ownPage ? RuleBook.local(activity) : RuleBook.hostRules, content, url);
+            AppRoute target = AppRoute.find(activity,content,url,rule);
+            if (url==null && target==null) { host.setTag(MENU_TAG,null); return false; }
+            for(Choice type:RouteOptions.order){
+                if(type==Choice.APP && target==null)continue;
+                if(url==null && (type==Choice.INTERNAL || type==Choice.EXTERNAL))continue;
+                if(card.getChildCount()>0)divider(card,dark);
+                if(type==Choice.APP){
+                    android.widget.ImageView badge=addRow(card,target.label,type,dark,dialog,choice->
+                            target.open(activity,false,ok->listener.choose(ok?choice:Choice.CANCEL)));
+                    if(target.icon!=null)badge.setImageDrawable(target.icon);
+                }else if(type==Choice.COPY){
+                    String label=url==null?RuleBook.t("复制文字","Copy text"):RouteOptions.label(type);
+                    addRow(card,label,type,dark,dialog,choice->{
+                        try{
+                            ClipboardManager clipboard=activity.getSystemService(ClipboardManager.class);
+                            clipboard.setPrimaryClip(ClipData.newPlainText(label,url==null?content:url.toString()));
+                            if(Build.VERSION.SDK_INT<33)Toast.makeText(activity,RuleBook.t("已复制","Copied"),Toast.LENGTH_SHORT).show();
+                            listener.choose(choice);
+                        } catch(RuntimeException failure){
+                            Toast.makeText(activity,RuleBook.t("复制失败，请重试","Could not copy"),Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                }else addRow(card,RouteOptions.label(type),type,dark,dialog,listener);
+            }
+            card.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int preferredWidth = Math.max(dp(activity, 184), card.getMeasuredWidth());
             card.measure(View.MeasureSpec.makeMeasureSpec(Math.min(area.width(), preferredWidth), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(area.height(), View.MeasureSpec.AT_MOST));
             int width = card.getMeasuredWidth(), height = card.getMeasuredHeight();
-            Rect link = WebRoute.QQ.equals(activity.getPackageName())
+            Rect link = url != null && WebRoute.QQ.equals(activity.getPackageName())
                     ? LinkAnchor.find(sender == null ? root : sender, touch, url, clickedSpan) : null;
             if (link == null && touch == null && sender instanceof TextView
                     && ((TextView) sender).getLineCount() == 1) {
@@ -155,6 +202,7 @@ final class LinkMenu {
             window.setBackgroundDrawable(glass);
             window.getDecorView().setPadding(0, 0, 0, 0);
             window.getDecorView().setClipToOutline(true);
+            if (Build.VERSION.SDK_INT >= 29) window.getDecorView().setForceDarkAllowed(false);
             if (Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius(dp(activity, 23));
             dialog.show();
             return true;
@@ -174,19 +222,25 @@ final class LinkMenu {
         card.addView(line, size);
     }
 
-    private static TextView addRow(LinearLayout card, String label, Choice choice, boolean dark,
+    private static android.widget.ImageView addRow(LinearLayout card, String label, Choice choice, boolean dark,
             Dialog dialog, Listener listener) {
         Context ctx = card.getContext();
         int ink = dark ? 0xFFF4F5F7 : 0xFF19202B;
-        TextView row = new TextView(ctx);
-        row.setText(label);
-        row.setTextSize(16);
-        row.setTextColor(ink);
-        row.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        row.setMinHeight(dp(ctx, 48));
-        row.setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 16), dp(ctx, 6));
-        row.setCompoundDrawables(new MenuIcon(ctx, choice, ink), null, null, null);
-        row.setCompoundDrawablePadding(dp(ctx, 12));
+        LinearLayout row=new LinearLayout(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(ctx,48));
+        row.setPadding(dp(ctx,12),dp(ctx,6),dp(ctx,16),dp(ctx,6));
+        android.widget.ImageView badge=new android.widget.ImageView(ctx);
+        badge.setImageTintList(null);
+        badge.setImageDrawable(new MenuIcon(ctx,choice,ink));
+        badge.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        row.addView(badge,dp(ctx,21),dp(ctx,21));
+        TextView caption=new TextView(ctx);
+        caption.setText(label);
+        caption.setTextSize(16);
+        caption.setTextColor(ink);
+        caption.setPadding(dp(ctx,12),0,0,0);
+        row.addView(caption,new LinearLayout.LayoutParams(-2,-2));
         GradientDrawable mask = new GradientDrawable();
         mask.setColor(0xFFFFFFFF);
         mask.setCornerRadius(dp(ctx, 17));
@@ -197,7 +251,7 @@ final class LinkMenu {
             listener.choose(choice);
         });
         card.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        return row;
+        return badge;
     }
 
     private static int dp(Context ctx, float value) {
@@ -222,7 +276,12 @@ final class LinkMenu {
             c.save();
             c.translate(getBounds().left, getBounds().top);
             c.scale(getBounds().width() / 24f, getBounds().height() / 24f);
-            if (choice == Choice.INTERNAL) {
+            if(choice==Choice.APP){
+                c.drawRoundRect(3,3,21,21,5,5,pen);
+                c.drawLine(8,16,16,8,pen);
+                c.drawLine(9,8,16,8,pen);
+                c.drawLine(16,8,16,15,pen);
+            }else if (choice == Choice.INTERNAL) {
                 c.drawRoundRect(2.8f, 4, 21.2f, 20, 3.4f, 3.4f, pen);
                 c.drawLine(3.5f, 9, 20.5f, 9, pen);
             } else if (choice == Choice.EXTERNAL) {

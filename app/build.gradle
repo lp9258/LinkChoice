@@ -7,12 +7,15 @@ android {
         applicationId 'dev.local.linkchoice'
         minSdk 27
         targetSdk 35
-        versionCode 14
-        versionName '1.2'
+        versionCode 44
+        versionName '1.6'
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 }
-dependencies { compileOnly files('libs/xposed-api-82.jar') }
+dependencies {
+    compileOnly 'io.github.libxposed:api:102.0.0'
+    implementation 'io.github.libxposed:service:102.0.0'
+}

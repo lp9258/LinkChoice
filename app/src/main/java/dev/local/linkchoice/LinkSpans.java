@@ -14,9 +14,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
 
 final class LinkSpans {
     private static final String QQ_NT = "com.tencent.qqnt.aio.text.style.LinkSpan";
@@ -42,19 +39,22 @@ final class LinkSpans {
             try { hook(Class.forName(name, false, loader)); }
             catch (ClassNotFoundException | LinkageError ignored) { }
         }
-        XposedBridge.log("LinkChoice 1.2: " + pkg + " link callbacks=" + hooks.size());
+        Hooks.log("LinkChoice: " + pkg + " link callbacks=" + hooks.size());
     }
 
     // Discover the actual implementation from the tapped text on versions that rename spans.
     void watchTextClicks() {
         hook(URLSpan.class);
-        XposedHelpers.findAndHookMethod(TextView.class, "onTouchEvent", MotionEvent.class,
-                new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam call) {
+        Hooks.findAndHookMethod(TextView.class, "onTouchEvent", MotionEvent.class,
+                new Hooks.Callback() {
+            @Override protected void before(Hooks.Call call) {
                 MotionEvent event = (MotionEvent) call.args[0];
                 if (event.getActionMasked() != MotionEvent.ACTION_DOWN) return;
                 TextView view = (TextView) call.thisObject;
                 plainLinkView.clear();
+                plainLink=null;
+                if (view instanceof EditText || view.onCheckIsTextEditor()
+                        || view.getTransformationMethod() instanceof android.text.method.PasswordTransformationMethod) return;
                 CharSequence value = view.getText();
                 if (view.getLayout() == null || value == null) return;
                 int index = view.getOffsetForPosition(event.getX(), event.getY());
@@ -65,9 +65,10 @@ final class LinkSpans {
                     if (found.length > 0) return;
                 }
                 // Some apps attach the action to the label itself instead of creating a span.
-                if (view instanceof EditText || !view.hasOnClickListeners() || value.length() < 4) return;
+                if (!view.hasOnClickListeners() || value.length() < 4) return;
                 String pkg = view.getContext().getPackageName();
-                if (!WebRoute.QQ.equals(pkg) && !value.subSequence(0, 4).toString().equalsIgnoreCase("www.")) return;
+                if (!WebRoute.QQ.equals(pkg) && !WebRoute.WECHAT.equals(pkg)
+                        && !value.subSequence(0, 4).toString().equalsIgnoreCase("www.")) return;
                 Layout layout = view.getLayout();
                 float x = event.getX() - view.getTotalPaddingLeft() + view.getScrollX();
                 float y = event.getY() - view.getTotalPaddingTop() + view.getScrollY();
@@ -83,14 +84,16 @@ final class LinkSpans {
                 }
             }
         });
-        XposedHelpers.findAndHookMethod(View.class, "performClick", new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam call) {
+        Hooks.findAndHookMethod(View.class, "performClick", new Hooks.Callback() {
+            @Override protected void before(Hooks.Call call) {
                 TextView view = plainLinkView.get();
                 if (view == null || call.thisObject != view) return;
                 plainLinkView.clear();
-                if (plainGesture != owner.lastDownTime() || owner.recentTap() == null
-                        || !plainLink.equals(WebRoute.webUri(view.getContext().getPackageName(), view.getText().toString()))) return;
-                if (owner.chooseSpan(view, plainLink, view::performClick)) call.setResult(true);
+                Uri selected=plainLink;
+                plainLink=null;
+                if (selected==null || plainGesture != owner.lastDownTime() || owner.recentTap() == null
+                        || !selected.equals(WebRoute.webUri(view.getContext().getPackageName(), view.getText().toString()))) return;
+                if (owner.chooseSpan(view, selected, view::performClick)) call.setResult(true);
             }
         });
     }
@@ -100,10 +103,10 @@ final class LinkSpans {
         try {
             Method method = type.getMethod("onClick", View.class);
             if (hooks.contains(method)) return;
-            XposedBridge.hookMethod(method, new XC_MethodHook() {
-                @Override protected void beforeHookedMethod(MethodHookParam call) {
+            Hooks.hookMethod(method, new Hooks.Callback() {
+                @Override protected void before(Hooks.Call call) {
                     View view = (View) call.args[0];
-                    if (view == null) return;
+                    if (view == null || view instanceof EditText || view.onCheckIsTextEditor()) return;
                     Object span = call.thisObject;
                     Uri url = address(span, view);
                     if (url == null) return;
@@ -111,7 +114,7 @@ final class LinkSpans {
                         Object receiver = span;
                         if (method.getDeclaringClass() == URLSpan.class && WebRoute.bareAddress(
                                 view.getContext().getPackageName(), ((URLSpan) span).getURL())) receiver = new URLSpan(url.toString());
-                        try { XposedBridge.invokeOriginalMethod(method, receiver, new Object[] {view}); }
+                        try { Hooks.invokeOriginalMethod(method, receiver, new Object[] {view}); }
                         catch (Throwable error) { throw new IllegalStateException(error); }
                     })) call.setResult(null);
                 }

@@ -13,8 +13,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
 import java.util.WeakHashMap;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
 
 /** Offers a choice in a known browser window when the chat didn't expose the link before launch. */
 final class BrowserPage {
@@ -22,6 +20,30 @@ final class BrowserPage {
     private static final String X = "dev.local.linkchoice.tapX", Y = "dev.local.linkchoice.tapY";
     private static final String WECHAT_LINK_TAP = "dev.local.linkchoice.wechatLinkTap";
     private final String host;
+    // Only coalesce successive launches from the same screen to the same internal page.
+    // Use a transient fingerprint, never keep the address in a field or in logs.
+    private java.lang.ref.WeakReference<Activity> lastSource=new java.lang.ref.WeakReference<>(null);
+    private long lastInternalAt;
+    private int lastPage;
+    static boolean qqRepeatCandidate(Uri url){
+        if(url==null || !WebRoute.keepInApp(WebRoute.QQ,url))return false;
+        String host=url.getHost();
+        if(host==null)return false;
+        host=host.toLowerCase(java.util.Locale.ROOT);
+        for(String own:new String[]{"qun.qq.com","mail.qq.com","exmail.qq.com","mail.foxmail.com"})
+            if(host.equals(own)||host.endsWith("."+own))return true;
+        return false;
+    }
+    private boolean duplicate(Activity from,Intent target){
+        if(from==null || delegate(from) || browser(from.getComponentName()))return false;
+        Uri url=WebRoute.read(host,target);
+        if(!qqRepeatCandidate(url))return false;
+        long now=SystemClock.uptimeMillis();
+        int key=31*target.getComponent().hashCode()+url.hashCode();
+        if(from==lastSource.get() && key==lastPage && now-lastInternalAt<1200)return true;
+        lastPage=key;lastInternalAt=now;lastSource=new java.lang.ref.WeakReference<>(from);
+        return false;
+    }
     private final WeakHashMap<Activity, Intent> scheduled = new WeakHashMap<>();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static final String DELEGATE = WebRoute.QQ + ".activity.QQBrowserDelegationActivity";
@@ -80,22 +102,22 @@ final class BrowserPage {
     void install(LinkHook owner) {
         if (WebRoute.QQ.equals(host)) {
             // The delegation Activity can forward using an application context from onCreate.
-            XC_MethodHook forwarding = new XC_MethodHook() {
-                @Override protected void beforeHookedMethod(MethodHookParam call) {
+            Hooks.Callback forwarding = new Hooks.Callback() {
+                @Override protected void before(Hooks.Call call) {
                     Activity a = (Activity) call.args[0];
                     if (!delegate(a)) return;
                     Intent incoming = call.args[1] instanceof Intent ? (Intent) call.args[1] : a.getIntent();
                     creatingDelegate.set(incoming);
                 }
-                @Override protected void afterHookedMethod(MethodHookParam call) {
+                @Override protected void after(Hooks.Call call) {
                     if (delegate((Activity) call.args[0])) creatingDelegate.remove();
                 }
             };
-            XposedBridge.hookAllMethods(Instrumentation.class, "callActivityOnCreate", forwarding);
-            XposedBridge.hookAllMethods(Instrumentation.class, "callActivityOnNewIntent", forwarding);
+            Hooks.hookAllMethods(Instrumentation.class, "callActivityOnCreate", forwarding);
+            Hooks.hookAllMethods(Instrumentation.class, "callActivityOnNewIntent", forwarding);
         }
-        XposedBridge.hookAllMethods(Instrumentation.class, "execStartActivity", new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam call) {
+        Hooks.hookAllMethods(Instrumentation.class, "execStartActivity", new Hooks.Callback() {
+            @Override protected void before(Hooks.Call call) {
                 Activity from = null;
                 Intent target = null;
                 for (Object arg : call.args) {
@@ -106,6 +128,19 @@ final class BrowserPage {
                 ComponentName to = target.getComponent();
                 if (!host.equals(to.getPackageName()) || !(browser(to) || DELEGATE.equals(to.getClassName()))) return;
                 boolean noResult = call.args.length > 5 && Integer.valueOf(-1).equals(call.args[5]);
+                if(WebRoute.QQ.equals(host)){
+                    Activity source=from==null?owner.lastTouchedActivity():from;
+                    if(owner.freshBrowserTap(source) && !owner.resuming(target)){
+                        target.removeExtra(INTERNAL);
+                    }
+                }
+                if (WebRoute.QQ.equals(host) && (WebRoute.qqInternalIntent(target)
+                        || from != null && (WebRoute.qqMailPage(from.getComponentName()) || WebRoute.qqForward(from.getIntent()) && !owner.freshBrowserTap(from)))){
+                    // An exclusion applies only to this destination. QQ clones extras into the next launch.
+                    if(!WebRoute.qqInternalIntent(target))target.putExtra(INTERNAL,true);
+                    if(noResult && Looper.myLooper()==Looper.getMainLooper() && duplicate(from,target))call.setResult(null);
+                    return;
+                }
                 if (WebRoute.WECHAT.equals(host)) {
                     Activity source = from != null ? from : owner.lastTouchedActivity();
                     if (!noResult || !owner.wechatChatTap(source)) return;
@@ -115,7 +150,7 @@ final class BrowserPage {
                 if (delegate(from) || forwarding != null) {
                     Intent prior = forwarding != null ? forwarding : from.getIntent();
                     if (prior != null) {
-                        if (prior.getBooleanExtra(INTERNAL, false)) target.putExtra(INTERNAL, true);
+                        if (prior.getBooleanExtra(INTERNAL, false) || WebRoute.qqInternalIntent(prior) && WebRoute.read(host,target)==null) target.putExtra(INTERNAL, true);
                         if (prior.hasExtra(X)) {
                             target.putExtra(X, prior.getIntExtra(X, 0));
                             target.putExtra(Y, prior.getIntExtra(Y, 0));
@@ -132,14 +167,14 @@ final class BrowserPage {
                     if (!target.getBooleanExtra(INTERNAL, false) && noResult
                             && tap != null && Looper.myLooper() == Looper.getMainLooper()) {
                         Activity chat = from != null ? from : owner.lastTouchedActivity();
-                        if (chat == null || browser(chat.getComponentName()) || chat.getWindow() == null) return;
+                        if (chat == null || chat.getWindow() == null || browser(chat.getComponentName()) && !owner.freshBrowserTap(chat)) return;
                         Uri url = WebRoute.read(host, target);
                         if (url == null || WebRoute.keepInApp(host, url)) return;
                         Intent internal = new Intent(target).putExtra(INTERNAL, true);
                         Object[] args = call.args.clone();
                         for (int i = 0; i < args.length; i++) if (args[i] == target) args[i] = internal;
                         if (owner.chooseSpan(chat.getWindow().getDecorView(), url, () -> {
-                            try { XposedBridge.invokeOriginalMethod(call.method, call.thisObject, args); }
+                            try { Hooks.invokeOriginalMethod(call.method, call.thisObject, args); }
                             catch (Throwable failed) { throw new IllegalStateException(failed); }
                         })) call.setResult(null);
                     }
@@ -147,16 +182,16 @@ final class BrowserPage {
             }
         });
         // Hook Instrumentation, which dispatches resume even when the host overrides Activity methods.
-        XposedBridge.hookAllMethods(Instrumentation.class, "callActivityOnResume", new XC_MethodHook() {
-            @Override protected void afterHookedMethod(MethodHookParam call) {
+        Hooks.hookAllMethods(Instrumentation.class, "callActivityOnResume", new Hooks.Callback() {
+            @Override protected void after(Hooks.Call call) {
                 Activity a = (Activity) call.args[0];
                 owner.afterResume(a);
                 Intent intent = a.getIntent();
                 if (!scheduled.containsKey(a)) schedule(a, intent);
             }
         });
-        XposedBridge.hookAllMethods(Instrumentation.class, "callActivityOnNewIntent", new XC_MethodHook() {
-            @Override protected void afterHookedMethod(MethodHookParam call) {
+        Hooks.hookAllMethods(Instrumentation.class, "callActivityOnNewIntent", new Hooks.Callback() {
+            @Override protected void after(Hooks.Call call) {
                 if (call.args.length >= 2 && call.args[0] instanceof Activity && call.args[1] instanceof Intent) {
                     schedule((Activity) call.args[0], (Intent) call.args[1]);
                 }
@@ -166,14 +201,19 @@ final class BrowserPage {
 
     private void schedule(Activity a, Intent intent) {
         if (intent == null || !browser(a.getComponentName()) || scheduled.get(a) == intent) return;
-        scheduled.put(a, intent);
+        scheduled.put(a,intent); // cancel any queued lookup for the previous page
+        if (intent.getBooleanExtra(INTERNAL,false) || WebRoute.QQ.equals(host) && WebRoute.qqInternalIntent(intent))return;
         if (WebRoute.WECHAT.equals(host) && !intent.getBooleanExtra(WECHAT_LINK_TAP, false)) return;
-        if (!intent.getBooleanExtra(INTERNAL, false)) ui.post(() -> offer(a, intent, 0));
+        // A secondary QQ browser process has no local touch history. Only
+        // offer the late menu when the sender explicitly marked a recent tap.
+        if (WebRoute.QQ.equals(host) && !intent.hasExtra(X)) return;
+        ui.post(() -> offer(a, intent, 0));
     }
 
     private void offer(Activity a, Intent intent, int attempt) {
-        if (a.isFinishing() || a.isDestroyed() || scheduled.get(a) != intent || intent.getBooleanExtra(INTERNAL, false)) return;
+        if (a.isFinishing() || a.isDestroyed() || scheduled.get(a) != intent) return;
         try {
+            if(intent.getBooleanExtra(INTERNAL, false))return;
             View root = a.getWindow().getDecorView();
             Uri address = WebRoute.read(host, intent);
             if (address == null && root.hasWindowFocus()) address = pageUrl(root);
@@ -189,19 +229,19 @@ final class BrowserPage {
                         }
                         a.finish();
                     } catch (RuntimeException e) {
-                        Toast.makeText(a, "无法启动默认浏览器", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(a, RuleBook.t("无法启动默认浏览器","Could not open the default browser"), Toast.LENGTH_SHORT).show();
                     }
                 })) {
                     intent.putExtra(INTERNAL, true);
-                    XposedBridge.log("LinkChoice 1.2: menu " + host + " browser");
+                    Hooks.log("LinkChoice: menu " + host + " browser");
                     return;
                 }
             }
             if (attempt < 16) ui.postDelayed(() -> offer(a, intent, attempt + 1), 250);
-            else XposedBridge.log("LinkChoice 1.2: " + host + " browser no menu focus=" + root.hasWindowFocus()
+            else Hooks.log("LinkChoice: " + host + " browser no menu focus=" + root.hasWindowFocus()
                     + " url=" + (address != null));
         } catch (RuntimeException ignored) {
-            XposedBridge.log("LinkChoice 1.2: browser read failed " + ignored.getClass().getSimpleName());
+            Hooks.log("LinkChoice: browser read failed " + ignored.getClass().getSimpleName());
         }
     }
 

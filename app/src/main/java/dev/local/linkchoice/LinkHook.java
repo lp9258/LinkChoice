@@ -17,13 +17,8 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Member;
 import java.util.WeakHashMap;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
-public final class LinkHook implements IXposedHookLoadPackage {
+final class LinkHook {
     private WeakReference<Activity> touched = new WeakReference<>(null);
     private long touchedAt;
     private long lastDown;
@@ -34,63 +29,92 @@ public final class LinkHook implements IXposedHookLoadPackage {
     private boolean resumingSpan;
     private boolean loggedMatch;
     private QqWebWarmup qqWarmup;
+    private HostRuleSync rules;
     private final WeakHashMap<View, WeakReference<Activity>> qqWindows = new WeakHashMap<>();
 
-    @Override public void handleLoadPackage(XC_LoadPackage.LoadPackageParam app) {
-        if (!app.isFirstApplication || "android".equals(app.packageName)
-                || BrowserActivity.PACKAGE.equals(app.packageName)) return;
-        if (WebRoute.WECHAT.equals(app.packageName) && !WebRoute.WECHAT.equals(app.processName)
-                && !app.processName.startsWith(WebRoute.WECHAT + ":tools")) return;
-        XposedBridge.log("LinkChoice 1.2: loaded " + app.processName);
-        if (WebRoute.QQ.equals(app.packageName) && WebRoute.QQ.equals(app.processName)) qqWarmup = new QqWebWarmup();
+    void install(String pkg,String process) {
+        if(MiuiSuggestion.PACKAGE.equals(pkg)){
+            if(android.os.Build.VERSION.SDK_INT>=34 && process.equals(pkg+":aibubble"))MiuiSuggestion.install();
+            return;
+        }
+        if ("android".equals(pkg)
+                || BrowserActivity.PACKAGE.equals(pkg)) return;
+        if (WebRoute.WECHAT.equals(pkg) && !WebRoute.WECHAT.equals(process)
+                && !process.startsWith(WebRoute.WECHAT + ":tools")) return;
+        Hooks.log("LinkChoice: loaded " + process);
+        if (WebRoute.QQ.equals(pkg) && WebRoute.QQ.equals(process)) qqWarmup = new QqWebWarmup();
         LinkSpans spans = new LinkSpans(this);
-        XposedHelpers.findAndHookMethod(Application.class, "attach", Context.class, new XC_MethodHook() {
-            @Override protected void afterHookedMethod(MethodHookParam call) {
+        Hooks.findAndHookMethod(Application.class, "attach", Context.class, new Hooks.Callback() {
+            @Override protected void after(Hooks.Call call) {
                 Context host = (Context) call.args[0];
+                rules = new HostRuleSync();
+                LiveScope.listen(host);
+                try { CopyJump.install((Application)call.thisObject); }
+                catch (RuntimeException | LinkageError unsupported) { Hooks.log("Copy hook unavailable"); }
                 spans.install(host.getPackageName(), host.getClassLoader());
                 if (WebRoute.TELEGRAM.equals(host.getPackageName())) TelegramLinks.install(host, LinkHook.this);
             }
         });
         spans.watchTextClicks();
-        if (BrowserPage.supports(app.packageName)) new BrowserPage(app.packageName).install(this);
-        if (WebRoute.QQ.equals(app.packageName)) {
+        ExactTextTap textTap=new ExactTextTap();
+        if (BrowserPage.supports(pkg)) new BrowserPage(pkg).install(this);
+        if (WebRoute.QQ.equals(pkg)) {
+            QqWebTap webTap=new QqWebTap();
             // Channel pages may handle the event without calling Activity.dispatchTouchEvent.
             try {
-                XposedHelpers.findAndHookMethod("com.android.internal.policy.DecorView", null,
-                        "dispatchTouchEvent", MotionEvent.class, new XC_MethodHook() {
-                    @Override protected void beforeHookedMethod(MethodHookParam call) {
+                Hooks.findAndHookMethod("com.android.internal.policy.DecorView", null,
+                        "dispatchTouchEvent", MotionEvent.class, new Hooks.Callback() {
+                    @Override protected void before(Hooks.Call call) throws Throwable {
                         LinkAnchor.record((View) call.thisObject, (MotionEvent) call.args[0]);
                         WeakReference<Activity> window = qqWindows.get(call.thisObject);
                         Activity a = window == null ? null : window.get();
-                        if (a != null) trackTouch(a, (MotionEvent) call.args[0]);
+                        if (a == null) return;
+                        MotionEvent event=(MotionEvent)call.args[0];
+                        trackTouch(a,event);
+                        if(webTap.handle(a,event,LinkHook.this)){
+                            MotionEvent cancel=MotionEvent.obtain(event);
+                            cancel.setAction(MotionEvent.ACTION_CANCEL);
+                            try { Hooks.invokeOriginalMethod(call.method,call.thisObject,new Object[]{cancel}); }
+                            finally { cancel.recycle(); }
+                            call.setResult(true);
+                        }
                     }
                 });
-            } catch (NoSuchMethodError | XposedHelpers.ClassNotFoundError ignored) { }
+            } catch (NoSuchMethodError | Hooks.MissingType ignored) { }
         }
-        XposedHelpers.findAndHookMethod(Activity.class, "dispatchTouchEvent", MotionEvent.class,
-                new XC_MethodHook() {
-                    @Override protected void beforeHookedMethod(MethodHookParam call) {
-                        trackTouch((Activity) call.thisObject, (MotionEvent) call.args[0]);
+        Hooks.findAndHookMethod(Activity.class, "dispatchTouchEvent", MotionEvent.class,
+                new Hooks.Callback() {
+                    @Override protected void before(Hooks.Call call) throws Throwable {
+                        Activity activity=(Activity)call.thisObject;
+                        MotionEvent event=(MotionEvent)call.args[0];
+                        trackTouch(activity,event);
+                        if (textTap.handle(activity,event)) {
+                            MotionEvent cancel=MotionEvent.obtain(event);
+                            cancel.setAction(MotionEvent.ACTION_CANCEL);
+                            try { Hooks.invokeOriginalMethod(call.method,activity,new Object[]{cancel}); }
+                            finally { cancel.recycle(); }
+                            call.setResult(true);
+                        }
                     }
                 });
 
-        XposedHelpers.findAndHookMethod(Activity.class, "startActivityForResult", Intent.class,
+        Hooks.findAndHookMethod(Activity.class, "startActivityForResult", Intent.class,
                 int.class, Bundle.class, intercept(0, 1));
         // Android's platform Fragment overload preserves its "who" routing token.
         try {
-            XposedHelpers.findAndHookMethod(Activity.class, "startActivityForResult", String.class,
+            Hooks.findAndHookMethod(Activity.class, "startActivityForResult", String.class,
                     Intent.class, int.class, Bundle.class, intercept(1, 2));
         } catch (NoSuchMethodError ignored) { }
         try {
-            XposedHelpers.findAndHookMethod("android.app.ContextImpl", null, "startActivity",
+            Hooks.findAndHookMethod("android.app.ContextImpl", null, "startActivity",
                     Intent.class, Bundle.class, intercept(0, -1));
-        } catch (NoSuchMethodError | XposedHelpers.ClassNotFoundError ignored) { }
+        } catch (NoSuchMethodError | Hooks.MissingType ignored) { }
     }
 
     private void match(String route) {
         if (!loggedMatch) {
             loggedMatch = true;
-            XposedBridge.log("LinkChoice 1.2: menu " + route);
+            Hooks.log("LinkChoice: menu " + route);
         }
     }
 
@@ -111,6 +135,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
         int action = e.getActionMasked();
         if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP) return;
         if (action == MotionEvent.ACTION_DOWN && (lastDown != e.getDownTime() || touched.get() != a)) {
+            if (rules != null) rules.refresh();
             BrowserPage.clearQqInternal(a);
             lastDown = e.getDownTime();
             internalUrl = null;
@@ -121,18 +146,27 @@ public final class LinkHook implements IXposedHookLoadPackage {
         point = new Point((int) e.getRawX(), (int) e.getRawY());
     }
 
+    boolean resuming(Intent target){
+        return target==replaying.get() || alreadyChoseInternal(target);
+    }
+
+    boolean freshBrowserTap(Activity a){
+        return a!=null && touched.get()==a && QqWebTap.browser(a)
+                && SystemClock.uptimeMillis()-lastDown<1000;
+    }
+
     boolean wechatChatTap(Activity a) {
         return a != null && a == touched.get() && recentTap() != null && WebRoute.wechatLinkSource(a.getComponentName());
     }
 
     void afterResume(Activity activity) {
+        if (rules != null) rules.refresh();
         if (WebRoute.QQ.equals(activity.getPackageName()) && activity.getWindow() != null)
             qqWindows.put(activity.getWindow().getDecorView(), new WeakReference<>(activity));
         if (WebRoute.WECHAT.equals(activity.getPackageName())) {
             touched.clear();
             point = null;
         }
-        if (qqWarmup != null) qqWarmup.afterHomeResume(activity);
     }
 
     boolean alreadyChoseInternal(Intent target) {
@@ -159,7 +193,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
             ctx = next;
         }
         Activity activity = ctx instanceof Activity ? (Activity) ctx : touched.get();
-        if (activity == null || !view.isAttachedToWindow()) return false;
+        if (activity == null || !view.isAttachedToWindow() || WebRoute.qqMailPage(activity.getComponentName())) return false;
         if (WebRoute.WECHAT.equals(activity.getPackageName())
                 && !WebRoute.wechatLinkSource(activity.getComponentName())) return false;
         Point anchor = tapFor(activity, view);
@@ -175,8 +209,8 @@ public final class LinkHook implements IXposedHookLoadPackage {
                     try { internal.run(); } finally { resumingSpan = false; }
                 }
             } catch (RuntimeException error) {
-                Toast.makeText(activity, "打开失败，请重新点按链接。", Toast.LENGTH_SHORT).show();
-                XposedBridge.log("LinkChoice: click failed (" + error.getClass().getSimpleName() + ")");
+                Toast.makeText(activity, RuleBook.t("打开失败，请重新点按链接。","Could not open. Tap the link to try again."), Toast.LENGTH_SHORT).show();
+                Hooks.log("LinkChoice: click failed (" + error.getClass().getSimpleName() + ")");
             }
         });
         if (shown) {
@@ -186,23 +220,33 @@ public final class LinkHook implements IXposedHookLoadPackage {
         return shown;
     }
 
-    private XC_MethodHook intercept(final int intentIndex, final int requestIndex) {
-        return new XC_MethodHook(XC_MethodHook.PRIORITY_HIGHEST) {
-            @Override protected void beforeHookedMethod(MethodHookParam call) {
+    private Hooks.Callback intercept(final int intentIndex, final int requestIndex) {
+        return new Hooks.Callback(Hooks.Callback.PRIORITY_HIGHEST) {
+            @Override protected void before(Hooks.Call call) {
                 if (Looper.myLooper() != Looper.getMainLooper()) return;
                 Intent original = (Intent) call.args[intentIndex];
                 if (original == null || original == replaying.get() || resumingSpan) return;
                 Context context = (Context) call.thisObject;
-                boolean recentTouch = SystemClock.uptimeMillis() - touchedAt < 3500;
+                boolean recentTouch = recentTap()!=null;
+                // Programmatic navigation (startup, login callbacks, automatic refresh)
+                // is not a user link tap. Keep the host's original result flow intact.
+                if (!recentTouch) return;
                 Activity activity = context instanceof Activity ? (Activity) context
-                        : recentTouch ? touched.get() : null;
-                if (activity == null || BrowserPage.delegate(activity)) return;
+                        : touched.get();
+                if (activity == null || BrowserPage.delegate(activity) || WebRoute.qqMailPage(activity.getComponentName())) return;
 
                 try {
                     if (WebRoute.WECHAT.equals(context.getPackageName()) && (!wechatChatTap(activity)
                             || !BrowserPage.wechatBrowser(original.getComponent())
                             || requestIndex >= 0 && (int) call.args[requestIndex] >= 0)) return;
-                    if (WebRoute.QQ.equals(context.getPackageName())) BrowserPage.markQqLaunch(activity, original);
+                    if (WebRoute.QQ.equals(context.getPackageName())) {
+                        if (WebRoute.qqForward(activity.getIntent()) && !freshBrowserTap(activity) || WebRoute.qqMailPage(original.getComponent())
+                                || original.hasExtra("isQQMail") && WebRoute.qqInternalIntent(original)) return;
+                        if(freshBrowserTap(activity) && !alreadyChoseInternal(original)
+                                && original.getComponent()!=null && WebRoute.QQ.equals(original.getComponent().getPackageName()))
+                            original.removeExtra(BrowserPage.INTERNAL);
+                        BrowserPage.markQqLaunch(activity, original);
+                    }
                     if (BrowserPage.supports(context.getPackageName()) && original.getBooleanExtra(BrowserPage.INTERNAL, false)) return;
                     Uri url = WebRoute.read(context.getPackageName(), original);
                     if (url == null || WebRoute.keepInApp(context.getPackageName(), url)) return;
@@ -224,14 +268,14 @@ public final class LinkHook implements IXposedHookLoadPackage {
                         if (choice == LinkMenu.Choice.INTERNAL && BrowserPage.supports(context.getPackageName())) {
                             ((Intent) args[intentIndex]).putExtra(BrowserPage.INTERNAL, true);
                         }
-                        if (choice == LinkMenu.Choice.CANCEL || choice == LinkMenu.Choice.COPY) {
+                        if (choice == LinkMenu.Choice.CANCEL || choice == LinkMenu.Choice.COPY || choice == LinkMenu.Choice.APP) {
                             if (wantsResult) returnCanceled(activity, intentIndex == 0 ? null : (String) args[0],
                                     (int) args[requestIndex]);
                             return;
                         }
                         if (choice == LinkMenu.Choice.EXTERNAL && !wantsResult && WebRoute.QQ.equals(context.getPackageName())) {
                             try { BrowserActivity.openDefault(activity, url); }
-                            catch (RuntimeException failed) { Toast.makeText(activity, "无法启动默认浏览器", Toast.LENGTH_SHORT).show(); }
+                            catch (RuntimeException failed) { Toast.makeText(activity, RuleBook.t("无法启动默认浏览器","Could not open the default browser"), Toast.LENGTH_SHORT).show(); }
                             return;
                         }
                         if (choice == LinkMenu.Choice.EXTERNAL) {
@@ -242,10 +286,10 @@ public final class LinkHook implements IXposedHookLoadPackage {
                         replaying.set((Intent) args[intentIndex]);
                         try {
                             // Resume the exact overload with its original options and result routing.
-                            XposedBridge.invokeOriginalMethod(method, context, args);
+                            Hooks.invokeOriginalMethod(method, context, args);
                         } catch (Throwable failure) {
-                            Toast.makeText(activity, "打开失败，请重新点按链接。", Toast.LENGTH_SHORT).show();
-                            XposedBridge.log("LinkChoice: launch failed (" + failure.getClass().getSimpleName() + ")");
+                            Toast.makeText(activity, RuleBook.t("打开失败，请重新点按链接。","Could not open. Tap the link to try again."), Toast.LENGTH_SHORT).show();
+                            Hooks.log("LinkChoice: launch failed (" + failure.getClass().getSimpleName() + ")");
                         } finally {
                             replaying.remove();
                         }
@@ -265,7 +309,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
         try {
             if (who != null) {
                 // Keep the platform fragment's result routing without starting an Activity.
-                XposedHelpers.callMethod(activity, "dispatchActivityResult",
+                Hooks.callMethod(activity, "dispatchActivityResult",
                         new Class<?>[]{String.class, int.class, int.class, Intent.class, String.class},
                         who, requestCode, Activity.RESULT_CANCELED, null, "LinkChoice");
             } else {
@@ -274,7 +318,7 @@ public final class LinkHook implements IXposedHookLoadPackage {
                 if (result != null) result.send(Activity.RESULT_CANCELED);
             }
         } catch (RuntimeException | android.app.PendingIntent.CanceledException | LinkageError failure) {
-            XposedBridge.log("LinkChoice: cancellation delivery " + failure.getClass().getSimpleName());
+            Hooks.log("LinkChoice: cancellation delivery " + failure.getClass().getSimpleName());
         }
     }
 }

@@ -6,8 +6,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
 
 final class TelegramLinks {
     // Telegram draws its chat messages itself and routes taps through this static dispatcher.
@@ -18,15 +16,19 @@ final class TelegramLinks {
         if (route == null) {
             try {
                 int build = host.getPackageManager().getPackageInfo(host.getPackageName(), 0).versionCode;
+                if (build == 74211) route = find(loader, "nx0", "t", "mx0");
                 if (build == 74071) route = find(loader, "jx0", "t", "ix0");
+                // Distribution splits can have a different build number. Require the full signature.
+                if(route==null)route=find(loader,"nx0","t","mx0");
+                if(route==null)route=find(loader,"jx0","t","ix0");
             } catch (PackageManager.NameNotFoundException ignored) { }
         }
         if (route == null) {
-            XposedBridge.log("LinkChoice: Telegram dispatcher unavailable");
+            Hooks.log("LinkChoice: Telegram dispatcher unavailable");
             return;
         }
-        XposedBridge.hookMethod(route, new XC_MethodHook() {
-            @Override protected void beforeHookedMethod(MethodHookParam call) {
+        Hooks.hookMethod(route, new Hooks.Callback() {
+            @Override protected void before(Hooks.Call call) {
                 Uri original = (Uri) call.args[1];
                 if (original == null || owner.recentTap() == null) return;
                 Uri url = WebRoute.webUri(original.toString());
@@ -36,14 +38,13 @@ final class TelegramLinks {
                         || WebRoute.keepInApp(WebRoute.TELEGRAM, url) || owner.continuing(url)) return;
                 Object[] args = call.args.clone();
                 args[1] = url;
-                Method target = (Method) call.method;
+                Method target = call.method;
                 if (owner.chooseSpan(activity.getWindow().getDecorView(), url, () -> {
-                    try { XposedBridge.invokeOriginalMethod(target, null, args); }
+                    try { Hooks.invokeOriginalMethod(target, null, args); }
                     catch (Throwable failure) { throw new IllegalStateException(failure); }
                 })) call.setResult(null);
             }
         });
-        XposedBridge.log("LinkChoice: Telegram browser dispatcher installed");
     }
 
     private static Method find(ClassLoader loader, String type, String name, String progress) {

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">@string/name_en</string>
+    <string name="module_desc">Choose where links open and jump to matching apps when copying text.</string>
+</resources>
