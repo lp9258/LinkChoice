@@ -123,8 +123,8 @@
     {"match": "alipay.com", "package": "com.eg.android.AlipayGphone"},
     {"match": "bilibili.tv", "package": "com.bilibili.app.in"},
     {"match": "淘口令", "package": "com.taobao.taobao"},
-    {"match": "magnet:?xt=urn:btih:", "package": "com.xunlei.downloadprovider"},
-    {"match": "ed2k:", "package": "com.xunlei.downloadprovider"},
+    {"match": "magnet:?xt=urn:btih:", "package": "com.ylmf.androidclient"},
+    {"match": "ed2k:", "package": "com.ylmf.androidclient"},
     {"match": "支付宝  口令", "package": "com.eg.android.AlipayGphone"},
     {"match": "支付宝  红包", "package": "com.eg.android.AlipayGphone"}
   ],
