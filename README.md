@@ -80,5 +80,6 @@ python build_local.py --android-jar <android.jar路径> --build-tools <Build-Too
 
 - [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · 复制文案识别和快捷跳转的交互思路
 - [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · 小米焦点通知与超级岛的适配思路
+- [ssuper1 / superMi](https://github.com/ssuper1/superMi)（复制Mi达） · 复制后通过悬浮图标快速跳转的交互参考
 - [SoL01St / exlinkdev](https://github.com/SoL01St/exlinkdev) · 链接规则与应用跳转的设计参考
 - [LSPosed](https://github.com/LSPosed/LSPosed) 和 [libxposed](https://github.com/libxposed/api) · 模块框架与现代 Xposed API
