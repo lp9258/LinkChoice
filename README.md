@@ -20,12 +20,6 @@
   复制一整段带访问码的分享文案时，完整保留原文，一键直达目标应用。
 </p>
 
-<p>
-  <a href="https://github.com/lp9258/LinkChoice/releases">前往 Releases 下载</a> ·
-  <a href="https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json">云端规则</a> ·
-  <a href="https://github.com/lp9258/LinkChoice/issues">反馈问题</a>
-</p>
-
 </div>
 
 ---
@@ -143,10 +137,8 @@ python build_local.py \
 - [SoL01St / exlinkdev](https://github.com/SoL01St/exlinkdev) · 链接规则与应用跳转设计参考
 - [LSPosed](https://github.com/LSPosed/LSPosed) & [libxposed](https://github.com/libxposed/api) · 模块框架与现代 Xposed API
 
----
+## 仓库
 
-<div align="center">
+云端规则：[lp9258/LinkChoice/rules/linkchoice.json](https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json)
 
-**[前往 LSPosed 官方模块仓库（Xposed-Modules-Repo）](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)**
-
-</div>
+本项目已上传 LSPosed 仓库，搜索 `LinkChoice`：[Xposed-Modules-Repo/io.github.lp9258.linkchoice](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)
