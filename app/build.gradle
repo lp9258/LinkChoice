@@ -1,14 +1,14 @@
 plugins { id 'com.android.application' version '8.7.3' }
 
 android {
-    namespace 'dev.local.linkchoice'
+    namespace 'io.github.lp9258.linkchoice'
     compileSdk 35
     defaultConfig {
-        applicationId 'dev.local.linkchoice'
+        applicationId 'io.github.lp9258.linkchoice'
         minSdk 27
         targetSdk 35
-        versionCode 44
-        versionName '1.6'
+        versionCode 49
+        versionName '1.7'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

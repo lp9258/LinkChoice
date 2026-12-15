@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 
 HASHES = {'api': '423484a6e1807e7a423c4b88fcd8176d104318259d91791877fed88fe91479d0', 'service': 'a665e4af4638924047f5d5cb610553e15bc2c0ea2ce64a27afb6dee257ff014c', 'interface': '4e0b76d6050be1d3dc0d35525180ad7d9b60a47fd8d8fe1d18c2bdc840be9ddb'}
 def library(name, folder):
-    cached = Path(__file__).resolve().parent.parent / "toolchain/libxposed102" / (name + ".aar")
+    cached = Path(os.environ.get("LINKCHOICE_CACHE", Path.home() / ".cache" / "linkchoice")) / "libxposed102" / (name + ".aar")
     if cached.is_file():
         data = cached.read_bytes()
     else:
@@ -44,12 +44,12 @@ def build(source, android, tools, jdk, key, alias, output):
         work = Path(tmp)
         api, service, ipc = [library(a, work) for a in HASHES]
         manifest = ET.parse(main / "AndroidManifest.xml")
-        manifest.getroot().set("package", "dev.local.linkchoice")
+        manifest.getroot().set("package", "io.github.lp9258.linkchoice")
         manifest.write(work / "AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
         aapt = tools / ("aapt2" + ext)
         run(aapt, "compile", "--dir", main / "res", "-o", work / "resources.zip")
         run(aapt, "link", "-I", android, "--manifest", work / "AndroidManifest.xml",
-            "--version-code", "44", "--version-name", "1.6", "--min-sdk-version", "27",
+            "--version-code", "49", "--version-name", "1.7", "--min-sdk-version", "27",
             "--target-sdk-version", "35", "-A", main / "assets", "-o", work / "base.apk",
             work / "resources.zip")
         classes = work / "classes"

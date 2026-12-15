@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <permission android:name="dev.local.linkchoice.permission.PROBE" android:protectionLevel="signature"/>
-    <uses-permission android:name="dev.local.linkchoice.permission.PROBE"/>
+    <permission android:name="io.github.lp9258.linkchoice.permission.PROBE" android:protectionLevel="signature"/>
+    <uses-permission android:name="io.github.lp9258.linkchoice.permission.PROBE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries>
@@ -35,7 +35,7 @@
     <application android:name=".ModuleApp" android:description="@string/module_desc" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.Dialog.Alert">
         <provider android:name="io.github.libxposed.service.XposedProvider"
-            android:authorities="dev.local.linkchoice.XposedService" android:exported="true" />
+            android:authorities="io.github.lp9258.linkchoice.XposedService" android:exported="true" />
         <activity android:name=".MainActivity" android:launchMode="singleTask" android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
