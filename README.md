@@ -1,100 +1,156 @@
+<div align="center">
+
 # 链选 · LinkChoice
 
-在 QQ、微信、Telegram 等应用里点开链接时，自己选用哪个应用打开。复制一整段分享文案，也可以保留原文和访问码，再点一下跳到对应应用。
+**点开链接，复制文案，去哪由你决定**
 
-**[下载 v1.7 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.7/LinkChoice-1.7.apk)** · [版本说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.7) · [LSPosed 仓库](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice) · [云端规则](rules/linkchoice.json) · [反馈问题](https://github.com/lp9258/LinkChoice/issues)
+<p>
+  <a href="https://github.com/lp9258/LinkChoice/releases">
+    <img src="https://img.shields.io/github/v/release/lp9258/LinkChoice?label=Release&color=6366f1" alt="Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Android-8.1%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.1+" />
+  <img src="https://img.shields.io/badge/LSPosed-API%20101--102-7c3aed" alt="LSPosed API 101-102" />
+  <a href="https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice">
+    <img src="https://img.shields.io/badge/LSPosed%20Repo-LinkChoice-10b981" alt="LSPosed Module Repo" />
+  </a>
+</p>
 
-> **首次安装显示 0/0 是正常的。** 安装包不内置规则，也不会在首次启动时自动下载。想用现成规则，点「首页 → 同步云端规则」。也可以只创建自己需要的规则。
+<p>
+  在 QQ、微信、Telegram 等应用中点击链接时，不再被迫困在内置浏览器；<br/>
+  复制一整段带访问码的分享文案时，完整保留原文，一键直达目标应用。
+</p>
 
-## v1.7 更新
+<p>
+  <a href="https://github.com/lp9258/LinkChoice/releases">前往 Releases 下载</a> ·
+  <a href="https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json">云端规则</a> ·
+  <a href="https://github.com/lp9258/LinkChoice/issues">反馈问题</a>
+</p>
 
-### ✨ 新增
-- 全新液态玻璃链接菜单，支持背景模糊、玻璃高光与动态圆角。
-- 新增弹性拖拽交互，支持跟手拉伸、滑动选择和松手回弹。
-- 新增流畅的展开与收回动效，菜单沿原路径收回。
+</div>
 
-### ⚡ 优化
-- 提升菜单响应速度，减少点击后的等待时间。
-- 优化动画渲染性能，降低功耗，静止时停止重绘。
-- 改善深浅色模式下的菜单显示效果。
-- 保留原有菜单尺寸与定位逻辑。
+---
 
-### 🐛 修复
-- 修复菜单消失时可能出现的残影及卡顿问题。
-- 修复快速滑动时选项高亮重叠的问题。
+## 效果与界面预览
 
-### ⚠️ 重要说明
-为适配 LSPosed 模块仓库，包名已更改为 `io.github.lp9258.linkchoice`。
+### 交互效果
 
-本版本无法覆盖安装旧版，请停用旧模块，重新启用新版并配置作用域。旧版数据不会自动迁移，请重新同步云端规则。
+<table>
+  <tr>
+    <td align="center" width="33.3%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/click-menu.jpg" alt="液态玻璃链接菜单" width="240" /><br/>
+      <sub><b>液态玻璃链接菜单</b></sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/copy-island.jpg" alt="复制跳转 · 小米超级岛" width="240" /><br/>
+      <sub><b>复制跳转 · 小米超级岛</b></sub>
+    </td>
+    <td align="center" width="33.3%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/copy-icon.jpg" alt="复制跳转 · 去向图标" width="240" /><br/>
+      <sub><b>复制跳转 · 去向图标</b></sub>
+    </td>
+  </tr>
+</table>
 
-## 开始使用
+### 应用界面
 
-需要 Android 8.1 及以上，以及支持现代 Xposed API 101 及以上的框架。本版面向 API 102。只支持旧接口的设备可使用 [v1.3](https://github.com/lp9258/LinkChoice/releases/tag/v1.3)。
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home-light.jpg" alt="首页（浅色模式）" width="190" /><br/>
+      <sub><b>首页 · 浅色模式</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home-dark.jpg" alt="首页（深色模式）" width="190" /><br/>
+      <sub><b>首页 · 深色模式</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/rules-page.jpg" alt="目标应用与规则管理" width="190" /><br/>
+      <sub><b>规则管理</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/theme-picker.jpg" alt="八种主题色" width="190" /><br/>
+      <sub><b>八种主题色</b></sub>
+    </td>
+  </tr>
+</table>
 
-1. 安装 APK，在 LSPosed 中启用「链选」（LinkChoice），勾选你要在哪些应用里点链接或复制文案，例如 QQ、微信。
-2. 打开 LinkChoice，在「应用」里确认作用域。新增来源时，按 LSPosed 通知提示授权。**重新启动对应的来源应用**，让新进程加载模块。
-3. 在首页同步云端规则，或新建一条点击或复制规则。在「设置 → 链接试验台」可以先检查匹配结果和菜单。
-4. 回到聊天应用，点链接或复制一段分享文案试试。更新 APK 后也要重启正在使用的来源应用，避免旧进程继续运行上一版代码。
+---
 
-## 先分清来源和目标
+## 核心特性
 
-| 想做什么 | 去哪里设置 |
-| --- | --- |
-| 在 QQ 里点链接时显示菜单 | 在「应用」中把 QQ 加入作用域 |
-| 点击 GitHub 链接时可以用 GitHub 打开 | 在「规则 → 点击跳转」为目标应用 GitHub 添加 `github.com` |
-| 复制带访问码的分享文案后提示打开 115 生活 | 在「规则 → 复制跳转」为 115 生活添加 `115cdn.com && 访问码` |
-| QQ 频道链接继续由 QQ 处理 | 在「应用 → QQ」添加排除域名 `pd.qq.com`，只影响点击 |
+- **液态玻璃链接菜单**：点击链接时于原位流畅展开，支持背景模糊、玻璃高光、弹性拖拽与跟手滑动选择，自动跟随来源应用深浅模式（含 QQ 独立夜间模式）。
+- **直达原生内容页**：支持解析常见短链与分享页（如网易云音乐 `163cn.tv`、哔哩哔哩、小红书等），优先直达对应视频、笔记或歌单，无可靠原生入口时自动回退。
+- **复制文案快捷跳转**：点击与复制各自独立规则，支持 ` && ` 多词组合跨行匹配；复制后保留完整文案与访问码，不会破坏剪贴板内容。
+- **双模式轻量提示**：支持**去向图标**（可调位置、大小与时长）与**小米超级岛**（小岛展开、大岛直达，部分机型支持下拉小窗打开），并兼容小米原生复制建议（`com.xiaomi.aicr`）。
+- **云端规则与自定义分离**：支持 GitHub 与国内加速源（`gh-proxy.com`）一键同步，完整保留本地自定义规则与启用状态；支持按来源应用配置排除域名。
+- **本地优先与高度自定义**：前景识别、本机匹配、不轮询剪贴板、不上传原文；支持中英文、深浅色、8 种主题色（同步桌面图标）、悬浮/固定底栏与隐藏桌面入口。
 
-目标应用只需安装在手机上。只有想在它里面识别链接或复制动作时，才需要把它也加入作用域。
+---
 
-### 点击链接
+## 快速上手
 
-菜单提供「内置打开」「默认浏览器打开」和「复制链接」。命中可用目标时，菜单还会显示应用图标和名称。可以在「设置 → 弹出项排列顺序」调整顺序。
+> **环境要求**：Android 8.1+，以及支持现代 Xposed API 101+ 的框架（面向 API 102；旧接口设备可在 [Releases](https://github.com/lp9258/LinkChoice/releases) 中寻找早期兼容版本）。
 
-选择目标应用后，LinkChoice 会尝试直达内容页。例如从 `163cn.tv` 分享短链进入网易云音乐的歌曲或歌单，从哔哩哔哩、小红书的分享链接进入相应视频或笔记。没有可靠的原生入口时，保留原来的应用打开方式。实际效果取决于链接类型和目标应用版本。
+1. 前往 [Releases](https://github.com/lp9258/LinkChoice/releases) 或底部 **LSPosed 模块仓库**安装 APK。
+2. 在 LSPosed 中启用 **链选（LinkChoice）**，仅勾选需要识别链接或复制动作的**来源应用**（如 QQ、微信、Telegram；小米设备推荐一并勾选 `com.xiaomi.aicr`）。
+3. 打开 LinkChoice，点击 **首页 → 同步云端规则**（首次安装显示 `0/0` 属正常现象，安装包不内置规则），或按需添加自定义规则。
+4. **重启对应的来源应用**使模块生效（更新版本后同样需要重启来源应用），可在 **设置 → 链接试验台** 先行测试匹配与菜单效果。
 
-### 复制文案
+### 分清「来源应用」与「目标应用」
 
-点击与复制使用两套独立的规则。组合关键词用两个空格或两侧带空格的 ` && ` 分隔，所有词都出现才匹配，可以跨行，顺序不限。复制后保留完整文案，不会只留下网址。
+目标应用只需安装在手机上，无需加入作用域；只有希望在某应用内触发拦截或复制识别时，才将它加入作用域。
 
-在「设置 → 弹出方式选择」里可以选择以下两种提示。
+| 使用场景 | 配置位置 |
+| :--- | :--- |
+| 在 QQ 里点链接时弹出选择菜单 | **应用** → 将 QQ 加入作用域 |
+| 点到 GitHub 链接时提供 GitHub 打开 | **规则 → 点击跳转** → 为 GitHub 添加 `github.com` |
+| 复制带访问码的分享文案时提示 115 生活 | **规则 → 复制跳转** → 为 115 生活添加 `115cdn.com && 访问码` |
+| 让 QQ 频道链接继续由 QQ 自己处理 | **应用 → QQ** → 添加排除域名 `pd.qq.com`（仅影响点击） |
 
-- **去向图标**默认显示在前摄下方。可调大小和显示时长，选「自定义」后以屏幕中心为原点调整 X、Y 偏移。
-- **小米超级岛**支持小岛和大岛。点小岛展开，点大岛打开目标应用。部分机型支持下拉大岛用小窗打开。请在「设置 → 超级岛通知」检查通知和焦点通知权限，系统岛不可用时会改用去向图标。
+---
 
-在支持原生复制建议的小米设备上，推荐作用域还包括小米复制建议组件（`com.xiaomi.aicr`），用于复用右下角的系统入口。
+## 进阶用法与隐私
 
-## 规则同步与日常管理
+- **弹出项排序**：菜单默认包含「内置打开」「默认浏览器打开」「复制链接」及命中的目标应用，可在 **设置 → 弹出项排列顺序** 自定义顺序。
+- **复制组合规则**：多个关键词用两个空格或两侧带空格的 ` && ` 分隔，全部命中即触发，不限顺序、可跨行。
+- **快捷重载模块**：在 **应用** 页长按单个应用选择「重启」，或通过首页「一键刷新」批量重启已确认的应用（需 Root，操作前请先保存草稿）。
+- **隐私说明**：复制识别仅在作用域应用前台于本机完成匹配，不轮询系统剪贴板、不保存也不上传原文。仅在手动同步规则、检查更新或解析受支持短链时发起对应网络请求。
 
-- **同步规则**会新增、更新或移除云端点击规则、复制规则和按来源应用设置的排除项，保留本地自定义配置。暂未安装的目标会保留规则，安装后即可使用。同步失败不会清空现有规则。
-- **切换规则源**可在「设置 → 云端规则源」选择 GitHub 或国内加速源（gh-proxy.com）。更换后回首页手动同步。以后更新[规则文件](rules/linkchoice.json)即可分发新规则，无需重新安装 APK。
-- **查看状态**可在首页下拉刷新。「活动应用」显示已响应的应用数和作用域应用总数，「启用规则」显示本机已启用的规则数和规则总数，排除项不计入。
-- **重新加载模块**可在「应用」页长按单个应用并选择「重启」，或在首页用「一键刷新」批量停止确认过的应用，再手动打开。两项操作都需要 Root，请先保存草稿。单纯下拉刷新状态不会停止应用。
-- **个性化**支持中英文、深浅色模式、主题色、悬浮或固定底栏和隐藏桌面图标。隐藏后可从 LSPosed 模块页进入。
+<details>
+<summary><b>从源码构建</b>（JDK 17 · Android SDK 35 · Build Tools 35.0.0）</summary>
 
-## 隐私与反馈
+可直接使用 Android Studio 打开项目，或通过根目录的 `build_local.py` 脚本构建签名 APK（将签名口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`）：
 
-复制识别在作用域应用前台进行，内容在本机匹配，不轮询系统剪贴板，不保存或上传复制原文。手动同步规则、检查更新会访问相应服务。选择打开受支持的短链时，可能会访问对应站点以解析跳转地址。
-
-遇到问题可从「设置 → 反馈建议」前往 [GitHub Issues](https://github.com/lp9258/LinkChoice/issues) 或[酷安](https://www.coolapk.com/u/3766788)。请注明系统、框架、来源和目标应用版本，以及可复现的公开链接或操作步骤。请隐去聊天内容、访问码等私人信息。
-
-如果 LinkChoice 帮到了你，可以在「设置 → 支持开发」通过微信或支付宝自愿支持。
-
-## 从源码构建
-
-使用 JDK 17、Android SDK 35 和 Build Tools 35.0.0。可用 Android Studio 打开项目，也可用 Python 脚本构建签名 APK。请使用自己的签名文件，将口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`。
-
-```text
-python build_local.py --android-jar <android.jar路径> --build-tools <Build-Tools目录> --jdk <JDK目录> --keystore <签名文件> --alias <密钥别名> --output LinkChoice-1.7.apk
+```bash
+python build_local.py \
+  --android-jar <android.jar路径> \
+  --build-tools <Build-Tools目录> \
+  --jdk <JDK目录> \
+  --keystore <签名文件> \
+  --alias <密钥别名> \
+  --output LinkChoice.apk
 ```
 
-## 致敬
+</details>
 
-感谢以下项目的作者与贡献者。
+---
 
-- [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · 复制文案识别和快捷跳转的交互思路
-- [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · 小米焦点通知与超级岛的适配思路
-- [ssuper1 / superMi](https://github.com/ssuper1/superMi)（复制Mi达） · 复制后通过悬浮图标快速跳转的交互参考
-- [SoL01St / exlinkdev](https://github.com/SoL01St/exlinkdev) · 链接规则与应用跳转的设计参考
-- [LSPosed](https://github.com/LSPosed/LSPosed) 和 [libxposed](https://github.com/libxposed/api) · 模块框架与现代 Xposed API
+## 反馈与致敬
+
+遇到问题可通过 **设置 → 反馈建议** 前往 [GitHub Issues](https://github.com/lp9258/LinkChoice/issues) 或 [酷安](https://www.coolapk.com/u/3766788) 反馈（请附带系统、框架、来源与目标应用版本及可复现的公开链接，注意隐去隐私与访问码）。如果 LinkChoice 帮到了你，也可以在 **设置 → 支持开发** 自愿赞赏支持。
+
+感谢以下开源项目带来的思路与基础设施：
+
+- [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · 复制文案识别与快捷跳转交互思路
+- [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · 小米焦点通知与超级岛适配思路
+- [ssuper1 / superMi](https://github.com/ssuper1/superMi)（复制Mi达） · 悬浮图标快捷跳转交互参考
+- [SoL01St / exlinkdev](https://github.com/SoL01St/exlinkdev) · 链接规则与应用跳转设计参考
+- [LSPosed](https://github.com/LSPosed/LSPosed) & [libxposed](https://github.com/libxposed/api) · 模块框架与现代 Xposed API
+
+---
+
+<div align="center">
+
+**[前往 LSPosed 官方模块仓库（Xposed-Modules-Repo）](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)**
+
+</div>
