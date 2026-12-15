@@ -42,27 +42,71 @@ jobs:
         with:
           ref: main
 
-      - name: Sync README.md and SUMMARY to LSPosed repo
+      - name: Sync README.md, SUMMARY, and assets to LSPosed repo
         run: |
           git clone "https://x-access-token:${LSPOSED_REPO_TOKEN}@github.com/${TARGET_REPO}.git" /tmp/lsposed-repo
 
           python3 - <<'PY'
-          import os, re, pathlib
+          import os, re, shutil, hashlib, pathlib
+          from urllib.parse import unquote
 
           src_repo = os.environ["SOURCE_REPO"]
           target_dir = pathlib.Path("/tmp/lsposed-repo")
+          assets_src = pathlib.Path(".github/assets")
+          assets_dst = target_dir / "assets"
 
-          # Sync README.md and rewrite relative links to full GitHub URLs
+          NAME_MAP = {
+              "点击弹出项.jpg": "click-menu.jpg",
+              "复制跳转-大岛.jpg": "copy-island.jpg",
+              "复制跳转-图标.jpg": "copy-icon.jpg",
+              "首页UI.jpg": "home.jpg",
+              "应用设置页.jpg": "apps-page.jpg",
+              "规则设置页.jpg": "rules-page.jpg",
+          }
+
+          # Sync root-level screenshots from .github/assets/ into LSPosed repo assets/ with ASCII names
+          synced_map = {}
+          if assets_src.is_dir():
+              if assets_dst.exists():
+                  shutil.rmtree(assets_dst)
+              assets_dst.mkdir(parents=True, exist_ok=True)
+              for item in sorted(assets_src.iterdir()):
+                  if not item.is_file():
+                      continue
+                  if item.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
+                      continue
+                  if item.name in NAME_MAP:
+                      dst_name = NAME_MAP[item.name]
+                  elif item.name.isascii():
+                      dst_name = item.name
+                  else:
+                      digest = hashlib.sha1(item.name.encode("utf-8")).hexdigest()[:8]
+                      dst_name = f"img-{digest}{item.suffix.lower()}"
+                  shutil.copy2(item, assets_dst / dst_name)
+                  synced_map[item.name] = f"assets/{dst_name}"
+
+          # Sync README.md: rewrite synced .github/assets URLs to local relative paths
+          # and rewrite other relative Markdown links to full GitHub URLs
           readme_src = pathlib.Path("README.md")
           if readme_src.is_file():
               text = readme_src.read_text(encoding="utf-8")
+
+              raw_prefix_re = re.compile(
+                  rf"https://raw\.githubusercontent\.com/{re.escape(src_repo)}/main/\.github/assets/([^\"'\s)>?#]+)(?:\?[^\"'\s)>#]*)?"
+              )
+              def rewrite_asset_url(m):
+                  fname = unquote(m.group(1))
+                  return synced_map.get(fname, m.group(0))
+              text = raw_prefix_re.sub(rewrite_asset_url, text)
+
               def rewrite_link(m):
                   prefix, url, suffix = m.group(1), m.group(2).strip(), m.group(3)
-                  if re.match(r"^(https?://|mailto:|#|/)", url, re.I):
+                  if re.match(r"^(https?://|mailto:|#|/|assets/)", url, re.I):
                       return m.group(0)
                   clean = url.lstrip("./")
                   return f"{prefix}https://github.com/{src_repo}/blob/main/{clean}{suffix}"
               text = re.sub(r"(\[[^\]]*\]\()([^)\s]+)(\))", rewrite_link, text)
+
               (target_dir / "README.md").write_text(text, encoding="utf-8")
 
           # Sync SUMMARY (root SUMMARY takes precedence over .github/lsposed/SUMMARY)
@@ -77,11 +121,11 @@ jobs:
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add README.md SUMMARY
-            git commit -m "chore: sync README.md and SUMMARY from ${SOURCE_REPO}"
+            git add -A README.md SUMMARY assets
+            git commit -m "chore: sync README.md, SUMMARY, and assets from ${SOURCE_REPO}"
             git push origin HEAD:main
           else
-            echo "README.md and SUMMARY are already up to date."
+            echo "README.md, SUMMARY, and assets are already up to date."
           fi
 
       - name: Download source release metadata and APK
