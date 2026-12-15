@@ -16,6 +16,10 @@
 </p>
 
 <p>
+  <a href="https://github.com/lp9258/LinkChoice/blob/main/README_EN.md">English</a> | <b>简体中文</b>
+</p>
+
+<p>
   在 QQ、微信、Telegram 等应用中点击链接时，不再被迫困在内置浏览器；<br/>
   复制一整段带访问码的分享文案时，完整保留原文，一键直达目标应用。
 </p>
