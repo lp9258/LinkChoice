@@ -35,15 +35,15 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/click-menu.jpg" alt="液态玻璃链接菜单" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E7%82%B9%E5%87%BB%E5%BC%B9%E5%87%BA%E9%A1%B9.jpg" alt="液态玻璃链接菜单" width="240" /><br/>
       <sub><b>液态玻璃链接菜单</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/copy-island.jpg" alt="复制跳转 · 小米超级岛" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E5%A4%8D%E5%88%B6%E8%B7%B3%E8%BD%AC-%E5%A4%A7%E5%B2%9B.jpg" alt="复制跳转 · 小米超级岛" width="240" /><br/>
       <sub><b>复制跳转 · 小米超级岛</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/copy-icon.jpg" alt="复制跳转 · 去向图标" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E5%A4%8D%E5%88%B6%E8%B7%B3%E8%BD%AC-%E5%9B%BE%E6%A0%87.jpg" alt="复制跳转 · 去向图标" width="240" /><br/>
       <sub><b>复制跳转 · 去向图标</b></sub>
     </td>
   </tr>
@@ -54,15 +54,15 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/home.jpg" alt="模块首页" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E9%A6%96%E9%A1%B5UI.jpg" alt="模块首页" width="240" /><br/>
       <sub><b>模块首页</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/apps-page.jpg" alt="作用域与应用管理" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E5%BA%94%E7%94%A8%E8%AE%BE%E7%BD%AE%E9%A1%B5.jpg" alt="作用域与应用管理" width="240" /><br/>
       <sub><b>作用域与应用管理</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/rules-page.jpg" alt="目标应用与规则管理" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E8%A7%84%E5%88%99%E8%AE%BE%E7%BD%AE%E9%A1%B5.jpg" alt="目标应用与规则管理" width="240" /><br/>
       <sub><b>规则管理</b></sub>
     </td>
   </tr>
