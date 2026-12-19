@@ -33,7 +33,7 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/click-menu.jpg" alt="Liquid Glass Link Menu" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/click-menu.jpg?v=2" alt="Liquid Glass Link Menu" width="240" /><br/>
       <sub><b>Liquid Glass Link Menu</b></sub>
     </td>
     <td align="center" width="33.3%">

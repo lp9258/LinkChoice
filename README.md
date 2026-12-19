@@ -33,7 +33,7 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E7%82%B9%E5%87%BB%E5%BC%B9%E5%87%BA%E9%A1%B9.jpg" alt="液态玻璃链接菜单" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E7%82%B9%E5%87%BB%E5%BC%B9%E5%87%BA%E9%A1%B9.jpg?v=2" alt="液态玻璃链接菜单" width="240" /><br/>
       <sub><b>液态玻璃链接菜单</b></sub>
     </td>
     <td align="center" width="33.3%">
