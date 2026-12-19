@@ -22,7 +22,7 @@ final class LauncherIcon {
 
     private ComponentName alias(int color, boolean english) {
         return new ComponentName(context,context.getPackageName()+".Launcher"
-                +(english?"En":"")+(color==0?"":Integer.toString(color)));
+                +(english?"En":"")+(english && color==0?"":Integer.toString(color)));
     }
 
     private List<ComponentName> visible() {
@@ -41,6 +41,10 @@ final class LauncherIcon {
 
     void refresh(int color,boolean english) {
         List<ComponentName> current=visible();
+        // The original default alias inherits the blue application icon. Do not
+        // replace a fresh install's shortcut or re-enable a hidden alias.
+        if(color==Palette.OCEAN && !english && current.size()==1 &&
+                current.get(0).getClassName().equals(context.getPackageName()+".Launcher"))return;
         if(!current.isEmpty())replace(current,alias(color,english));
     }
 

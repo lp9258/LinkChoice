@@ -20,11 +20,23 @@
 </p>
 
 <p>
-  在 QQ、微信、Telegram 等应用中点击链接时，不再被迫困在内置浏览器；<br/>
+  在 QQ、微信、Telegram 等应用里点击链接，自己选择打开方式。<br/>
   复制一整段带访问码的分享文案时，完整保留原文，一键直达目标应用。
 </p>
 
 </div>
+
+**[下载 v1.8 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.8/LinkChoice-1.8.apk)** · [更新说明](https://github.com/lp9258/LinkChoice/releases/tag/v1.8)
+
+> **从 v1.7 升级**可直接覆盖安装，随后重启作用域内正在使用的应用。<br/>
+> **从 v1.6 或更早版本升级**时，包名已变更为 `io.github.lp9258.linkchoice`。请先记下自定义规则，在 LSPosed 中停用旧模块，启用新版并重新勾选作用域。旧数据不会自动迁移。
+
+### v1.8 新变化
+
+- **链接菜单**从点中的那一行展开，跨行链接也能定位。收回时气泡逐渐淡出，减少停在链接上的透明残影。
+- **去向图标**支持边调边看。进入「设置 → 弹出方式选择」，拖动大小滑块可实时预览，松开 X、Y 滑块可查看位置。预览按选定时长消失，点「保存」后生效。
+- **外观**新增玻璃底栏，支持悬浮和固定样式。新装默认使用海蓝主题，LSPosed 模块图标同步换为海蓝色。
+- **设置 → 贡献者**可查看贡献内容，点按条目直达酷安主页。
 
 ---
 
@@ -107,13 +119,13 @@
 
 - **弹出项排序**：菜单默认包含「内置打开」「默认浏览器打开」「复制链接」及命中的目标应用，可在 **设置 → 弹出项排列顺序** 自定义顺序。
 - **复制组合规则**：多个关键词用两个空格或两侧带空格的 ` && ` 分隔，全部命中即触发，不限顺序、可跨行。
-- **快捷重载模块**：在 **应用** 页长按单个应用选择「重启」，或通过首页「一键刷新」批量重启已确认的应用（需 Root，操作前请先保存草稿）。
-- **隐私说明**：复制识别仅在作用域应用前台于本机完成匹配，不轮询系统剪贴板、不保存也不上传原文。仅在手动同步规则、检查更新或解析受支持短链时发起对应网络请求。
+- **重新加载模块**时，可在「应用」页长按单个应用选择「重启」，或在首页用「一键刷新」批量停止已确认的应用，再手动打开。两项操作都需要 Root，请先保存草稿。
+- **隐私说明**　复制识别在作用域应用的前台进行，内容在本机匹配，不轮询剪贴板，不保存或上传复制原文。同步规则、检查更新和解析受支持的短链时会访问对应服务。打开「贡献者」时会向酷安请求公开昵称和头像，加载失败时显示缓存或随包资料。
 
 <details>
 <summary><b>从源码构建</b>（JDK 17 · Android SDK 35 · Build Tools 35.0.0）</summary>
 
-可直接使用 Android Studio 打开项目，或通过根目录的 `build_local.py` 脚本构建签名 APK（将签名口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`）：
+首次运行构建脚本会下载并校验 Kotlin 2.0.21 编译工具及依赖。可直接使用 Android Studio 打开项目，或通过根目录的 `build_local.py` 脚本构建签名 APK（将签名口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`）：
 
 ```bash
 python build_local.py \
@@ -133,7 +145,12 @@ python build_local.py \
 
 遇到问题可通过 **设置 → 反馈建议** 前往 [GitHub Issues](https://github.com/lp9258/LinkChoice/issues) 或 [酷安](https://www.coolapk.com/u/3766788) 反馈（请附带系统、框架、来源与目标应用版本及可复现的公开链接，注意隐去隐私与访问码）。如果 LinkChoice 帮到了你，也可以在 **设置 → 支持开发** 自愿赞赏支持。
 
-感谢以下开源项目带来的思路与基础设施：
+感谢 [女娲获奖作品](https://www.coolapk.com/u/22673085) 为液态玻璃效果与弹簧动效作出的贡献。
+
+感谢以下开源项目的作者与贡献者。
+
+- [expo-glass-custom-menu](https://github.com/rit3zh/expo-glass-custom-menu) · 菜单定位、弹簧动效与拖动交互
+- [Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android) · 玻璃透镜、折射与高光效果（[第三方许可](https://github.com/lp9258/LinkChoice/tree/main/app/src/main/assets/licenses)）
 
 - [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · 复制文案识别与快捷跳转交互思路
 - [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · 小米焦点通知与超级岛适配思路

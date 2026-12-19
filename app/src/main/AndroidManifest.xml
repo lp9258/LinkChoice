@@ -32,7 +32,7 @@
             <data android:scheme="http" />
         </intent>
     </queries>
-    <application android:name=".ModuleApp" android:description="@string/module_desc" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+    <application android:name=".ModuleApp" android:description="@string/module_desc" android:label="@string/app_name" android:icon="@mipmap/ic_launcher_blue" android:roundIcon="@mipmap/ic_launcher_blue"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.Dialog.Alert">
         <provider android:name="io.github.libxposed.service.XposedProvider"
             android:authorities="io.github.lp9258.linkchoice.XposedService" android:exported="true" />
@@ -43,8 +43,14 @@
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
             </intent-filter>
         </activity>
-        <!-- Keep the original component names so an upgrade preserves color and visibility. -->
+        <!-- Keep the default component enabled across upgrades so hidden icons stay hidden. -->
         <activity-alias android:name=".Launcher" android:label="@string/name_zh" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher0" android:enabled="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/name_zh" android:targetActivity=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -92,7 +98,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".LauncherEn" android:enabled="false" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
+        <activity-alias android:name=".LauncherEn" android:enabled="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

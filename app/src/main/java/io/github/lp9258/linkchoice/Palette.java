@@ -4,6 +4,7 @@ import android.graphics.Color;
 import static io.github.lp9258.linkchoice.RuleBook.t;
 
 final class Palette {
+    static final int OCEAN=1;
     static final int[] DAY={0xFF007860,0xFF1F5BB1,0xFF6F46AB,0xFFA33462,0xFF9B4C12,0xFF006D82,0xFF444BB2,0xFF424B58};
     static final int[] NIGHT={0xFF73E6CA,0xFF91C6FF,0xFFCEB1FF,0xFFFFA9CB,0xFFFFBD80,0xFF7BE1EE,0xFFB6BCFF,0xFFD4DCE8};
     static String[] names(){

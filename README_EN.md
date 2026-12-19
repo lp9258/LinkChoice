@@ -26,6 +26,18 @@
 
 </div>
 
+**[Download the v1.8 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.8/LinkChoice-1.8.apk)** · [Release notes](https://github.com/lp9258/LinkChoice/releases/tag/v1.8)
+
+> **Upgrading from v1.7?** Install over the existing version, then restart the apps in scope.<br/>
+> **Upgrading from v1.6 or earlier?** The package name changed to `io.github.lp9258.linkchoice`. Keep a copy of your custom rules, disable the old module in LSPosed, enable the new one and select your apps again. Settings do not migrate automatically.
+
+### What’s new in v1.8
+
+- **Link menu** opens at the line you tap, even when a link wraps. The glass bubble fades as it returns to the link.
+- **Target icon preview** in **Settings → Copy popup** updates as you resize the icon. Release the X or Y slider to check its position. The preview follows your chosen duration. Tap **Save** to apply your changes.
+- **Glass navigation** works with both floating and fixed bottom bars. New installs start with the Ocean accent, and the LSPosed module icon is now blue.
+- **Settings → Contributors** shows who worked on each feature. Tap an entry to open their Coolapk profile.
+
 ---
 
 ## Preview
@@ -107,11 +119,13 @@ Target apps only need to be installed on your device — do **not** add them to 
 
 - **Custom Menu Order**: The menu includes *Open here*, *Open in browser*, *Copy link*, and matched target apps. Reorder them in **Settings → Popup Item Order**.
 - **Multi-Keyword Copy Rules**: Separate keywords with two spaces or ` && ` (with spaces on both sides). All keywords must match in any order, even across line breaks.
-- **Quick Module Reload**: Long-press a single app on the **Apps** tab and choose **Restart**, or tap **Refresh** on the Home tab to batch-restart active scoped apps (requires Root; save any drafts first).
-- **Privacy**: Copy detection runs locally in the foreground of scoped apps — no background clipboard polling, no storage, and no upload of copied text. Network requests are only made when manually syncing rules, checking for updates, or resolving supported short links.
+- **Reload the module** by long-pressing an app in **Apps** and selecting **Restart**. You can also use the Home screen to stop multiple apps, then reopen them manually. Both actions require root. Save any drafts first.
+- **Copied text stays on your device** and is matched locally while a scoped app is in the foreground. LinkChoice does not poll the clipboard, store copied text or upload it. Rule sync, update checks and supported short-link lookups contact the corresponding services. Opening **Contributors** requests public names and avatars from Coolapk. Cached or bundled details appear if the request fails.
 
 <details>
 <summary><b>Build from Source</b> (JDK 17 · Android SDK 35 · Build Tools 35.0.0)</summary>
+
+On the first run, the build script downloads and verifies the Kotlin 2.0.21 compiler and its dependencies.
 
 Open the project directly in Android Studio, or build a signed APK via `build_local.py` (set your keystore password in the `LINKCHOICE_KEY_PASSWORD` environment variable):
 
@@ -133,7 +147,12 @@ python build_local.py \
 
 Report bugs or suggest features via **Settings → Feedback** on [GitHub Issues](https://github.com/lp9258/LinkChoice/issues) or [Coolapk](https://www.coolapk.com/u/3766788) (please include your OS, framework, source/target app versions, and a reproducible public link — remove any private chats or passcodes). If you find LinkChoice helpful, voluntary support is available in **Settings → Support Development**.
 
-Special thanks to the open-source projects that inspired and power LinkChoice:
+Thanks to [女娲获奖作品](https://www.coolapk.com/u/22673085) for the liquid glass effects and spring animations.
+
+LinkChoice builds on the work of these open-source projects.
+
+- [expo-glass-custom-menu](https://github.com/rit3zh/expo-glass-custom-menu) · Menu placement, spring animations and drag gestures
+- [Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android) · Glass lens, refraction and highlights ([third-party licenses](https://github.com/lp9258/LinkChoice/tree/main/app/src/main/assets/licenses))
 
 - [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · Copy-text recognition and quick-jump interaction ideas
 - [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · Xiaomi focus notification and HyperIsland adaptation

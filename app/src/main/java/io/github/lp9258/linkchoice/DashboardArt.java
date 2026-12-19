@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.LinearGradient;
 import android.graphics.RadialGradient;
 import android.graphics.Canvas;
+import io.github.lp9258.linkchoice.glass.GlassLensRenderer;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RenderEffect;
@@ -16,7 +17,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 
 final class DashboardArt {
-    enum Icon { HOME, RULES, LAB, LINK, ARROW, PLUS, SHIELD, REFRESH, EDIT, SEARCH, NEXT, CLOSE, APPS, SETTINGS, COPY, CLOUD, HEART, POWER, GLOBE, MOON, EYE, DOCK, FEEDBACK }
+    enum Icon { HOME, RULES, LAB, LINK, ARROW, PLUS, SHIELD, REFRESH, EDIT, SEARCH, NEXT, CLOSE, APPS, SETTINGS, COPY, CLOUD, HEART, POWER, GLOBE, MOON, EYE, DOCK, FEEDBACK, PEOPLE }
 
     static class Glyph extends View {
         final Icon icon;
@@ -50,6 +51,11 @@ final class DashboardArt {
                 case CLOUD: Path p=new Path();p.moveTo(7,18); p.cubicTo(-2,18,1,8,6,9);
                     p.cubicTo(7,1,18,1,18,9); p.cubicTo(25,10,23,18,17,18);c.drawPath(p,pen);
                     line(c,12,11,12,21);line(c,8,17,12,21,16,17);break;
+                case PEOPLE:
+                    c.drawCircle(9,8,3.6f,pen);
+                    c.drawArc(2,14,16,25,180,180,false,pen);
+                    c.drawArc(12,4.5f,19,11.5f,-90,180,false,pen);
+                    c.drawArc(10,14,22,25,-80,80,false,pen);break;
                 case FEEDBACK:
                     Path chat=new Path();chat.moveTo(7,4);chat.lineTo(17,4);chat.quadTo(21,4,21,8);
                     chat.lineTo(21,14);chat.quadTo(21,18,17,18);chat.lineTo(10,18);chat.lineTo(5,21);
@@ -172,17 +178,21 @@ final class DashboardArt {
         private ValueAnimator motion;
         private float position, stretch;
         private boolean floating=true;
+        private boolean dirty=true;
+        private final boolean reduced;
+        void sceneChanged() {dirty=true;invalidate();}
         void setFloating(boolean value) {
             floating=value;
             if (!floating) {
                 setElevation(0);setClipToOutline(false);
-                setBackgroundColor(dark?0xFF1D2228:0xFFFFFFFF);
+                setBackgroundColor(0);surface.setCornerRadius(0f);
             }
         }
         void selectTab(int index) {
+            dirty=true;
             if (motion!=null) motion.cancel();
             stretch=0;
-            if (!isLaidOut() || position==index || !ValueAnimator.areAnimatorsEnabled()) {
+            if (!isLaidOut() || position==index || reduced || !ValueAnimator.areAnimatorsEnabled()) {
                 position=index; invalidate(); return;
             }
             motion=ValueAnimator.ofFloat(position,index);
@@ -197,122 +207,166 @@ final class DashboardArt {
         }
         @Override protected void onDetachedFromWindow() {
             if (motion!=null) motion.cancel();
+            if(Build.VERSION.SDK_INT>=31 && frost!=null)frost.release();
+            dirty=true;
             super.onDetachedFromWindow();
         }
-        Dock(Context c, View scene, boolean dark, int radius) {
+        Dock(Context c, View scene, boolean dark, int radius, int accent) {
             super(c);
             this.scene=scene;
+            android.os.PowerManager power=c.getSystemService(android.os.PowerManager.class);
+            reduced=power!=null && power.isPowerSaveMode();
             this.dark=dark;
             density=c.getResources().getDisplayMetrics().density;
             setWillNotDraw(false);
             GradientDrawable outline=new GradientDrawable();
             outline.setCornerRadius(radius);
             outline.setColor(dark?0x11161B22:0x0AFFFFFF);
-            setBackground(outline); setClipToOutline(true); setElevation(density*13);
+            setBackground(outline); setClipToOutline(true); setElevation(density*10);
+            // Keep the cast shadow independent of the almost transparent glass fill.
+            setOutlineProvider(new android.view.ViewOutlineProvider(){
+                @Override public void getOutline(View v,android.graphics.Outline shape){
+                    shape.setRoundRect(0,0,v.getWidth(),v.getHeight(),v.getHeight()*.5f);
+                    shape.setAlpha(dark?.68f:.50f);
+                }
+            });
             if (Build.VERSION.SDK_INT>=28) {
                 setOutlineAmbientShadowColor(dark?0xFF000000:0xFF45505B);
                 setOutlineSpotShadowColor(dark?0xFF000000:0xFF556977);
             }
             surface=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,dark
-                    ?new int[]{0x96343A44,0x85161B23,0xA5222730}
-                    :new int[]{0xA8FFFFFF,0x61F7F9FC,0x93F9FBFF});
+                    ?new int[]{0x573F4857,0x30141B25,0x4A27303F}
+                    :new int[]{0x65FFFFFF,0x15F6FAFF,0x3DDCEAFF});
             surface.setCornerRadius(radius);
+            int rgb=accent&0xffffff;
             selection=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,dark
-                    ?new int[]{0x63576269,0x3F75818D,0x675E676F}
-                    :new int[]{0x4D88959F,0x2F939FA6,0x4FA7B2B8});
+                    ?new int[]{0x44FFFFFF,rgb|0x18000000,rgb|0x36000000}
+                    :new int[]{0x6DFFFFFF,rgb|0x04000000,rgb|0x17000000});
             selection.setCornerRadius(radius);
-            if (Build.VERSION.SDK_INT>=31) frost=new Frost(density);
-            else surface.setColors(dark?new int[]{0xF02B3139,0xE21B2028}:new int[]{0xEBFFFFFF,0xDDEEF2F7});
+            if(Build.VERSION.SDK_INT>=31 && !reduced) {
+                try {frost=new Frost(density,dark,accent);}
+                catch(RuntimeException | LinkageError unsupported){frost=null;}
+            }
+            if(frost==null)opaqueSurface();
             rim.setStyle(Paint.Style.STROKE);
+        }
+        private void opaqueSurface(){
+            surface.setColors(dark?new int[]{0xFB2B3139,0xF51B2028}:new int[]{0xFBFFFFFF,0xF5EEF2F7});
         }
         @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
             super.onSizeChanged(w,h,oldW,oldH);
+            dirty=true;
             if (w==0 || h==0) return;
             rim.setShader(new LinearGradient(0,0,0,h,dark
                     ?new int[]{0xA2FFFFFF,0x26FFFFFF,0x174B5565,0x66B6C2CA}
-                    :new int[]{0xFFFFFFFF,0xB6FFFFFF,0x30657080,0xEAFFFFFF},
+                    :new int[]{0xFFFFFFFF,0xB6FFFFFF,0x51597391,0xF5FFFFFF},
                     new float[]{0,.20f,.72f,1},Shader.TileMode.CLAMP));
         }
         @Override protected void onDraw(Canvas canvas) {
-            if (!floating) {
-                Paint hair=new Paint();hair.setColor(dark?0xFF30363C:0xFFE4E7EB);
-                canvas.drawRect(0,0,getWidth(),1,hair);return;
-            }
             if (getChildCount()==0) return;
             float size=(getWidth()-getPaddingLeft()-getPaddingRight())/(float)getChildCount();
-            int left=getPaddingLeft()+Math.round(size*(position-stretch));
-            int right=getPaddingLeft()+Math.round(size*(position+1+stretch));
+            float center=getPaddingLeft()+size*(position+.5f);
+            float half=size*(.5f+stretch);
+            int left=Math.max(getPaddingLeft(),Math.round(center-half));
+            int right=Math.min(getWidth()-getPaddingRight(),Math.round(center+half));
             int top=getPaddingTop(),bottom=getHeight()-getPaddingBottom();
-            if (Build.VERSION.SDK_INT>=31 && canvas.isHardwareAccelerated() && frost!=null)
-                frost.draw(canvas,scene,this,left,right,bottom-top);
-            surface.setBounds(0,0,getWidth(),getHeight()); surface.draw(canvas);
-            float inset=density*.7f, r=getHeight()/2f-inset;
+            if (Build.VERSION.SDK_INT>=31 && frost!=null) {
+                try {
+                    if(!canvas.isHardwareAccelerated())opaqueSurface();
+                    else {
+                        frost.draw(canvas,scene,this,left,right,Math.round(size),dirty);
+                        dirty=false;
+                    }
+                } catch (RuntimeException | LinkageError unavailable) {
+                    frost.release();frost=null;opaqueSurface();
+                }
+            }
+            surface.setBounds(0,0,getWidth(),getHeight());surface.draw(canvas);
+            float inset=density*.68f, r=getHeight()/2f-inset;
             rim.setStrokeWidth(inset*2);
-            canvas.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,r,r,rim);
-            selection.setBounds(left,top,right,bottom); selection.draw(canvas);
+            if(floating)canvas.drawRoundRect(inset,inset,getWidth()-inset,getHeight()-inset,r,r,rim);
+            else canvas.drawLine(0,inset,getWidth(),inset,rim);
+            selection.setBounds(left,top,right,bottom);selection.draw(canvas);
             r=(bottom-top)/2f;
-            rim.setStrokeWidth(density); rim.setAlpha(195);
+            rim.setStrokeWidth(density*1.05f);rim.setAlpha(dark?175:218);
             canvas.drawRoundRect(left,top,right,bottom,r,r,rim);
             rim.setAlpha(255);
         }
     }
 
+    /** Only the bottom strip is recorded, at a bounded resolution. The two lenses
+     * reuse this blurred strip, even while the selection translates and stretches. */
     @android.annotation.TargetApi(31)
     private static final class Frost {
-        final RenderNode node=new RenderNode("LinkChoice glass");
-        final RenderEffect blur;
-        Lens lens;
-        Frost(float density) {
-            blur=RenderEffect.createBlurEffect(5.2f*density,5.2f*density,Shader.TileMode.CLAMP);
-            node.setRenderEffect(blur);
-            if (Build.VERSION.SDK_INT>=33) {
-                try { lens=new Lens(blur,node); }
-                catch (RuntimeException unsupported) { lens=null; }
-            }
-        }
-        void draw(Canvas out,View scene,View dock,int left,int right,int height) {
-            node.setPosition(0,0,dock.getWidth(),dock.getHeight());
-            if (Build.VERSION.SDK_INT>=33 && lens!=null) {
-                try { lens.update(dock.getWidth(),dock.getHeight(),left,right,height); }
-                catch (RuntimeException unavailable) { lens=null; node.setRenderEffect(blur); }
-            }
-            Canvas c=node.beginRecording();
-            try {
-                c.translate(scene.getLeft()-dock.getLeft()-scene.getScrollX(),
-                        scene.getTop()-dock.getTop()-scene.getScrollY());
-                scene.draw(c);
-            } finally { node.endRecording(); }
-            out.drawRenderNode(node);
-        }
-    }
+        final RenderNode strip=new RenderNode("LinkChoice dock backdrop");
+        final RenderNode shell=new RenderNode("LinkChoice dock shell");
+        final RenderNode tab=new RenderNode("LinkChoice dock selection");
+        final boolean dark;
+        final int accent;
+        final float scale;
+        int width,height,pillWidth,pillHeight,offsetX,offsetY;
+        float lastCenter=Float.NaN;
+        boolean optics=Build.VERSION.SDK_INT>=33;
 
-    // Both the outer capsule and the moving inner lens refract only the backdrop.
-    @android.annotation.TargetApi(33)
-    private static final class Lens {
-        final android.graphics.RuntimeShader shader=new android.graphics.RuntimeShader(
-                "uniform shader scene; uniform float2 extent; uniform float3 pill; " +
-                "float3 lensAt(float2 p, float2 halfSize) { float r=halfSize.y; " +
-                "float w=max(0.0, halfSize.x-r); float2 n=p-float2(clamp(p.x,-w,w),0); " +
-                "float d=length(n); return float3(n/max(d,1.0),d/max(r,1.0)); } " +
-                "half4 main(float2 p) { float2 q=p-extent*0.5; float3 outer=lensAt(q,extent*.5); " +
-                "float3 inner=lensAt(float2(p.x-pill.x,q.y),pill.yz); " +
-                "float e=smoothstep(0.53,1.0,outer.z); " +
-                "float f=smoothstep(0.42,1.0,inner.z)*(1.0-smoothstep(0.99,1.08,inner.z)); " +
-                "float2 uv=p-extent.y*(outer.xy*e*e*.165+inner.xy*f*f*.15); " +
-                "half4 col=scene.eval(clamp(uv,float2(0),extent-float2(1))); " +
-                "float2 light=float2(-.59,-.8); float shine=pow(e,3.0)*max(0.0,dot(outer.xy,light))*.66 " +
-                "+ pow(f,3.0)*max(0.0,dot(inner.xy,light))*.65; " +
-                "return mix(col,half4(1.0),half(min(shine,.82))); }");
-        final RenderEffect blur;
-        final RenderNode node;
-        int width,height,lastLeft,lastRight,lastHeight;
-        Lens(RenderEffect blur,RenderNode node) { this.blur=blur; this.node=node; }
-        void update(int w,int h,int l,int r,int ph) {
-            if (width==w && height==h && lastLeft==l && lastRight==r && lastHeight==ph) return;
-            width=w; height=h; lastLeft=l; lastRight=r; lastHeight=ph;
-            shader.setFloatUniform("extent",(float)w,(float)h);
-            shader.setFloatUniform("pill",(l+r)*.5f,(r-l)*.5f,ph*.5f);
-            node.setRenderEffect(RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(shader,"scene"),blur));
+        Frost(float density,boolean dark,int accent) {
+            this.dark=dark;this.accent=accent;
+            scale=Math.min(1f,1.5f/density);
+            float blur=4.2f*density*scale;
+            strip.setRenderEffect(RenderEffect.createBlurEffect(blur,blur,Shader.TileMode.CLAMP));
+        }
+        void draw(Canvas out,View scene,Dock dock,int left,int right,int baseWidth,boolean dirty) {
+            int w=Math.max(1,Math.round(dock.getWidth()*scale)),h=Math.max(1,Math.round(dock.getHeight()*scale));
+            int pw=Math.max(1,Math.round(baseWidth*scale));
+            int ph=Math.max(1,Math.round((dock.getHeight()-dock.getPaddingTop()-dock.getPaddingBottom())*scale));
+            int dx=scene.getLeft()-dock.getLeft()-scene.getScrollX();
+            int dy=scene.getTop()-dock.getTop()-scene.getScrollY();
+            if(width!=w || height!=h || pillWidth!=pw || pillHeight!=ph || !strip.hasDisplayList()){
+                width=w;height=h;pillWidth=pw;pillHeight=ph;
+                strip.setPosition(0,0,w,h);
+                dirty=true;
+                if (optics) {
+                    try {
+                        shell.setPosition(0,0,w,h);
+                        tab.setPosition(0,0,pw,ph);
+                        shell.setRenderEffect(GlassLensRenderer.dockEffect(w,h,dock.floating,false,dark,accent));
+                        tab.setRenderEffect(GlassLensRenderer.dockEffect(pw,ph,true,true,dark,accent));
+                        lastCenter=Float.NaN;
+                    }catch(RuntimeException | LinkageError unavailable){optics=false;}
+                }
+            }
+            if(dirty || dx!=offsetX || dy!=offsetY){
+                offsetX=dx;offsetY=dy;
+                Canvas c=strip.beginRecording();
+                try{
+                    c.drawColor(dark?0xFF101317:0xFFF3F5F8);
+                    c.scale(scale,scale);c.translate(dx,dy);
+                    scene.draw(c);
+                }finally{strip.endRecording();}
+                if(optics){
+                    Canvas base=shell.beginRecording();
+                    try{base.drawRenderNode(strip);}finally{shell.endRecording();}
+                    lastCenter=Float.NaN;
+                }
+            }
+            int saved=out.save();
+            try {
+                out.scale(dock.getWidth()/(float)w,dock.getHeight()/(float)h);
+                out.drawRenderNode(optics?shell:strip);
+                if(!optics)return;
+                float center=(left+right)*.5f*scale,top=(h-ph)*.5f;
+                if(center!=lastCenter || !tab.hasDisplayList()){
+                    Canvas c=tab.beginRecording();
+                    try{c.translate(pw*.5f-center,-top);c.drawRenderNode(strip);}
+                    finally{tab.endRecording();}
+                    lastCenter=center;
+                }
+                out.translate(left*scale,top);
+                out.scale((right-left)*scale/pw,1f);
+                out.drawRenderNode(tab);
+            }finally{out.restoreToCount(saved);}
+        }
+        void release(){
+            tab.discardDisplayList();shell.discardDisplayList();strip.discardDisplayList();
         }
     }
 }

@@ -1,4 +1,6 @@
-plugins { id 'com.android.application' version '8.7.3' }
+plugins { id 'com.android.application' version '8.7.3'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
 
 android {
     namespace 'io.github.lp9258.linkchoice'
@@ -7,9 +9,10 @@ android {
         applicationId 'io.github.lp9258.linkchoice'
         minSdk 27
         targetSdk 35
-        versionCode 49
-        versionName '1.7'
+        versionCode 51
+        versionName '1.8'
     }
+    kotlinOptions { jvmTarget = "17" }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

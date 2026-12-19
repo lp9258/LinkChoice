@@ -1,6 +1,7 @@
 package io.github.lp9258.linkchoice;
 
 import android.app.Activity;
+import io.github.lp9258.linkchoice.glass.LinkPlacement;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -144,27 +145,27 @@ final class LinkMenu {
             card.measure(View.MeasureSpec.makeMeasureSpec(Math.min(area.width(), preferredWidth), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(area.height(), View.MeasureSpec.AT_MOST));
             int width = card.getMeasuredWidth(), height = card.getMeasuredHeight();
-            Rect link = url != null && WebRoute.QQ.equals(activity.getPackageName())
-                    ? LinkAnchor.find(sender == null ? root : sender, touch, url, clickedSpan) : null;
-            if (link == null && touch == null && sender instanceof TextView
-                    && ((TextView) sender).getLineCount() == 1) {
-                Rect visible = new Rect();
-                if (sender.getLocalVisibleRect(visible) && visible.height() < area.height() / 2) {
-                    int[] location = new int[2];
-                    sender.getLocationOnScreen(location);
-                    touch = new Point(location[0] + visible.centerX(), location[1] + visible.bottom);
+            Rect line = null;
+            if (url != null) {
+                try {
+                    line = LinkAnchor.find(sender == null ? root : sender, touch, url, clickedSpan);
+                } catch (RuntimeException ignored) {
+                    // Custom text layouts can change between the touch and the span callback.
                 }
             }
-            int anchorX = link != null ? (touch == null ? link.centerX() : Math.max(link.left, Math.min(link.right, touch.x)))
-                    : touch == null ? area.centerX() : touch.x;
-            int anchorY = link != null ? link.bottom : touch == null ? area.centerY() : touch.y;
-            int left = Math.max(area.left, Math.min(anchorX - width / 2, area.right - width));
-            int top = anchorY + margin;
-            if (top + height > area.bottom) top = (link != null ? link.top : anchorY) - height - margin;
-            top = Math.max(area.top, Math.min(top, area.bottom - height));
-
-            area.inset(-margin, -margin); // Only the stretch and shadow may enter this margin.
-            Rect room = dialog.setPanel(card, anchorX - left, top < anchorY, root == host ? host : null, left, top, area);
+            if (line == null && touch == null && sender != null) {
+                Rect bounds = new Rect();
+                if (sender.getLocalVisibleRect(bounds) && bounds.height() < area.height() / 2) {
+                    int[] pos = new int[2];
+                    sender.getLocationOnScreen(pos);
+                    touch = new Point(pos[0] + bounds.centerX(), pos[1] + bounds.centerY());
+                }
+            }
+            LinkPlacement anchor = new LinkPlacement(area, line, touch, width, height,
+                    activity.getResources().getDisplayMetrics().density);
+            int left = anchor.getLeft(), top = anchor.getTop();
+            area.inset(-margin, -margin);
+            Rect room = dialog.setPanel(card, anchor, root == host ? host : null, area);
             dialog.setCanceledOnTouchOutside(true);
             dialog.setOnCancelListener(ignored -> listener.choose(Choice.CANCEL));
             dialog.setOnDismissListener(ignored -> {

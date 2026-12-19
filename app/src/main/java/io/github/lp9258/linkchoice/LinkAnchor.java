@@ -73,7 +73,7 @@ final class LinkAnchor {
                         int s = spans.getSpanStart(span), e = spans.getSpanEnd(span);
                         String address = span instanceof URLSpan ? ((URLSpan) span).getURL()
                                 : text.subSequence(s, e).toString();
-                        if (url.equals(WebRoute.webUri(WebRoute.QQ, address))) { start = s; end = e; break; }
+                        if (url.equals(WebRoute.webUri(view.getContext().getPackageName(), address))) { start = s; end = e; break; }
                     }
                 }
             }
@@ -86,6 +86,15 @@ final class LinkAnchor {
                 start = TextUtils.indexOf(text, address);
             }
             if (start < 0 || address.isEmpty()) return null;
+            if (tap != null) {
+                int[] p = new int[2];
+                view.getLocationOnScreen(p);
+                int offset = view.getOffsetForPosition(tap.x - p[0], tap.y - p[1]);
+                if (offset >= start + address.length()) {
+                    int next = TextUtils.indexOf(text, address, Math.max(0, offset - address.length() + 1));
+                    if (next >= 0 && next <= offset) start = next;
+                }
+            }
             end = start + address.length();
         }
         if (end <= start || end > text.length()) return null;
@@ -99,15 +108,17 @@ final class LinkAnchor {
         if (!view.getLocalVisibleRect(local)) return null;
         local.offset(origin[0] - view.getScrollX(), origin[1] - view.getScrollY());
         if (!visible.intersect(local)) return null;
-        // For a wrapped address, place the menu below its last visible line.
+        // Stay on the tapped line, even when the same link wraps onto several lines.
+        int first = Math.max(layout.getLineForOffset(start), layout.getLineForVertical(visible.top - y));
         int last = Math.min(layout.getLineForOffset(end - 1), layout.getLineForVertical(visible.bottom - 1 - y));
-        if (last < layout.getLineForOffset(start)) return null;
+        if (last < first) return null;
+        int row = tap == null ? first : Math.max(first, Math.min(last, layout.getLineForVertical(tap.y - y)));
         Path selection = new Path();
-        layout.getSelectionPath(Math.max(start, layout.getLineStart(last)), Math.min(end, layout.getLineEnd(last)), selection);
+        layout.getSelectionPath(Math.max(start, layout.getLineStart(row)), Math.min(end, layout.getLineEnd(row)), selection);
         RectF width = new RectF();
         selection.computeBounds(width, true);
-        Rect line = new Rect(x + (int) Math.floor(width.left), y + layout.getLineTop(last),
-                x + (int) Math.ceil(width.right), y + layout.getLineBottom(last));
+        Rect line = new Rect(x + (int) Math.floor(width.left), y + layout.getLineTop(row),
+                x + (int) Math.ceil(width.right), y + layout.getLineBottom(row));
         return line.intersect(visible) ? line : null;
     }
 }

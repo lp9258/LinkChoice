@@ -73,6 +73,8 @@ public final class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private boolean copyTab, floating, syncing, checking, labOpen;
+    private Contributor contributor;
+    private int settingsScroll;
     private String group, framework="—";
     private final Set<String> scope=new HashSet<>();
     private final Map<String,String> apps=new LinkedHashMap<>();
@@ -126,7 +128,7 @@ public final class MainActivity extends Activity {
             android.content.pm.PackageInfo app=getPackageManager().getPackageInfo(getPackageName(),0);
             version=app.versionName;buildNumber=app.versionCode;
         }
-        catch (PackageManager.NameNotFoundException ignored) {version="1.7";}
+        catch (PackageManager.NameNotFoundException ignored) {version="1.8";}
         compact=getResources().getConfiguration().screenHeightDp<700;
         setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(state);
@@ -134,7 +136,7 @@ public final class MainActivity extends Activity {
         muted = dark ? 0xFFA4B2BD : 0xFF63717D;
         paper = dark ? 0xFF1D2228 : 0xFFFFFFFF;
         canvas = dark ? 0xFF101317 : 0xFFF3F5F8;
-        colorKey=Math.max(0,Math.min(Palette.DAY.length-1,prefs.getInt("colorKey",0)));
+        colorKey=Math.max(0,Math.min(Palette.DAY.length-1,prefs.getInt("colorKey",Palette.OCEAN)));
         launcherIcon=new LauncherIcon(this);
         String name=t("链选","LinkChoice");
         setTaskDescription(new ActivityManager.TaskDescription(name));
@@ -142,6 +144,8 @@ public final class MainActivity extends Activity {
         tint=Palette.mix(paper,accent,dark?.17f:.105f);
         border = dark ? 0xFF30363C : 0xFFEAEDF0;
         if (state != null) {
+            if(state.getBoolean("contributors"))contributor=new Contributor();
+            settingsScroll=state.getInt("settingsScroll");
             copyTab=state.getBoolean("copy");group=state.getString("group");labOpen=state.getBoolean("lab");tab=state.getInt("tab"); host=state.getInt("host"); tested=state.getBoolean("tested");
             input=state.getString("input",SAMPLE); query=state.getString("query","");
             if (state.getIntArray("scroll")!=null && state.getIntArray("scroll").length==4)scrollY=state.getIntArray("scroll");
@@ -188,10 +192,10 @@ public final class MainActivity extends Activity {
         wrap=new FrameLayout(this);
         scroll.addView(wrap);
         root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        dock=new DashboardArt.Dock(this,scroll,dark,dp(33)); dock.setGravity(Gravity.CENTER); dock.setFloating(floating);
+        dock=new DashboardArt.Dock(this,scroll,dark,dp(33),accent); dock.setGravity(Gravity.CENTER); dock.setFloating(floating);
         dock.setPadding(dp(3),dp(3),dp(3),dp(3));
         root.addView(dock,new FrameLayout.LayoutParams(dp(344),dp(60),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
-        if (!floating) { ((FrameLayout.LayoutParams)dock.getLayoutParams()).width=-1; ((FrameLayout.LayoutParams)scroll.getLayoutParams()).bottomMargin=dp(60); }
+        if (!floating) dock.getLayoutParams().width=-1;
         root.setOnApplyWindowInsetsListener((v,insets)->{
             root.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
@@ -213,7 +217,8 @@ public final class MainActivity extends Activity {
             }
         });
         ((FrameLayout.LayoutParams)dock.getLayoutParams()).bottomMargin=floating?dp(12):0;
-        scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->dock.invalidate());
+        scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->dock.sceneChanged());
+        wrap.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->dock.sceneChanged());
         setContentView(root);
         liveScope=new LiveScope(this,sourcesForStats,count->{responding=count; updateCounts();});
         refresh=new ScopeRefresh(this,this::resample);
@@ -235,7 +240,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);setIntent(intent);fromManager=manager(intent);
-        if(fromManager){source=group=null;labOpen=false;tab=HOME;scrollY[0]=0;reload();render();resample();}
+        if(fromManager){source=group=null;labOpen=false;contributor=null;tab=HOME;scrollY[0]=0;reload();render();resample();}
     }
 
     private void resample() {
@@ -263,6 +268,7 @@ public final class MainActivity extends Activity {
         resumed=true; resample();
     }
     @Override protected void onPause() {
+        if(iconPreview!=null)iconPreview.hide();
         AppRoute.cancelPending(this);
         ModuleApp.onChange=null;
         resumed=false;
@@ -304,6 +310,7 @@ public final class MainActivity extends Activity {
         remember();
         out.putString("source",source);out.putString("sourceQuery",sourceQuery);
         out.putInt("sourceScroll",sourceScroll);out.putInt("groupScroll",groupScroll);
+        out.putBoolean("contributors",contributor!=null);out.putInt("settingsScroll",settingsScroll);
         out.putBoolean("copy",copyTab);out.putString("group",group);out.putBoolean("lab",labOpen);out.putInt("tab",tab); out.putInt("host",host); out.putBoolean("tested",tested);
         out.putString("query",query); out.putString("input",input); out.putIntArray("scroll",scrollY);
     }
@@ -316,6 +323,7 @@ public final class MainActivity extends Activity {
         if (next==tab) {
             if (next==APPS && source!=null){source=null;scrollY[APPS]=sourceScroll;render();return;}
             if (next==RULES && group!=null) { closeGroup();return; }
+            if (next==SETTINGS && contributor!=null) {contributor=null;scrollY[SETTINGS]=settingsScroll;render();return;}
             if (next==SETTINGS && labOpen) {labOpen=false; scrollY[SETTINGS]=0; render();return;}
             scroll.smoothScrollTo(0,0); return;
         }
@@ -328,28 +336,27 @@ public final class MainActivity extends Activity {
         else if (tab!=0) go(0); else finish();
     }
     private boolean detailOpen(){
-        return tab==APPS && source!=null || tab==RULES && group!=null || tab==SETTINGS && labOpen;
+        return tab==APPS && source!=null || tab==RULES && group!=null || tab==SETTINGS && (labOpen || contributor!=null);
     }
     private String heading(){
         if(tab==HOME)return "LinkChoice";
         if(tab==APPS && source!=null)return appLabel(source);
         if(tab==RULES)return group==null?t("目标应用","Target apps"):appLabel(group);
+        if(tab==SETTINGS && contributor!=null)return t("贡献者","Contributors");
         if(tab==SETTINGS && labOpen)return t("链接试验台","Link tester");
         return TABS[tab];
     }
     private void closeGroup() {group=null;scrollY[RULES]=groupScroll;render();}
     private void render() {
         wrap.removeAllViews(); dock.removeAllViews(); labInput=null; responseNumber=null; ruleNumber=null;
-        page=col(); page.setFocusableInTouchMode(true); page.setPadding(dp(17),dp(compact?10:19),dp(17),dp(floating?96:24));
+        page=col(); page.setFocusableInTouchMode(true); page.setPadding(dp(17),dp(compact?10:19),dp(17),dp(floating?96:84));
         int width=root.getWidth()-root.getPaddingLeft()-root.getPaddingRight();
         wrap.addView(page,new FrameLayout.LayoutParams(Math.min(width>0 ? width:getResources().getDisplayMetrics().widthPixels,dp(600)),
                 -2,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         LinearLayout heading=row(); heading.setMinimumHeight(dp(compact?39:44)); add(page,heading,0);
         if (tab==0) {
             ImageView mark=new ImageView(this);
-            String[] icons={"ic_launcher","ic_launcher_blue","ic_launcher_violet","ic_launcher_rose",
-                    "ic_launcher_amber","ic_launcher_teal","ic_launcher_indigo","ic_launcher_graphite"};
-            mark.setImageResource(getResources().getIdentifier(icons[colorKey],"mipmap",getPackageName()));
+            mark.setImageResource(launcherResource());
             if(Build.VERSION.SDK_INT>=29)mark.setForceDarkAllowed(false);
             heading.addView(mark,dp(35),dp(35));
         }
@@ -382,7 +389,7 @@ public final class MainActivity extends Activity {
             create.setBackground(ripple(accent,24)); create.setOnClickListener(v->editor(-1,null,group));
             heading.addView(create);
             if(group==null)appList(false);else groupPage();
-        } else if (labOpen) lab(); else settingsPage();
+        } else if (labOpen) lab(); else if(contributor!=null) contributorsPage(); else settingsPage();
         dock.selectTab(tab);
         for (int i=0;i<TABS.length;i++) {
             final int index=i;
@@ -398,7 +405,7 @@ public final class MainActivity extends Activity {
         }
         page.requestFocus();
         final int rendered=tab, offset=scrollY[tab];
-        scroll.post(()->{if (tab==rendered) {scroll.scrollTo(0,offset); dock.invalidate();}});
+        scroll.post(()->{if (tab==rendered) {scroll.scrollTo(0,offset); dock.sceneChanged();}});
     }
 
     private void home() {
@@ -1015,11 +1022,24 @@ public final class MainActivity extends Activity {
     private String popupName(int style){
         return style==0?t("去向图标","Target icon"):style==1?t("超级岛 · 小岛","Island · Compact"):t("超级岛 · 大岛","Island · Expanded");
     }
+    private int launcherResource(){
+        String[] icons={"ic_launcher","ic_launcher_blue","ic_launcher_violet","ic_launcher_rose",
+                "ic_launcher_amber","ic_launcher_teal","ic_launcher_indigo","ic_launcher_graphite"};
+        return getResources().getIdentifier(icons[colorKey],"mipmap",getPackageName());
+    }
+    private IconPreview iconPreview;
     private void popupSettings(){
         RouteOptions.Popup p=RouteOptions.popup;
         int[] v={p.style,p.size,p.seconds,p.x,p.y,p.custom?1:0};
         LinearLayout form=col();form.setPadding(dp(21),dp(10),dp(21),dp(10));
         ScrollView box=new ScrollView(this);box.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(t("弹出方式选择","Copy popup")).setView(box)
+                .setNegativeButton(t("取消","Cancel"),null)
+                .setNeutralButton(t("恢复默认","Reset"),(d,w)->savePopup(RouteOptions.STANDARD))
+                .setPositiveButton(t("保存","Save"),(d,w)->savePopup(IconPreview.encode(v))).create();
+        IconPreview preview=new IconPreview(this,dialog,launcherResource(),v);
+        iconPreview=preview;
+        dialog.setOnDismissListener(d->{preview.hide();if(iconPreview==preview)iconPreview=null;});
         LinearLayout modes=row();add(form,modes,0);
         modes.setPadding(dp(3),dp(3),dp(3),dp(3));modes.setBackground(shape(canvas,22));
         LinearLayout positions=row();add(form,positions,10);
@@ -1029,7 +1049,7 @@ public final class MainActivity extends Activity {
         LinearLayout iconOptions=col();
         TextView[] buttons=new TextView[6];
         for(int i=0;i<6;i++){
-            buttons[i]=text(new String[]{t("去向图标","Target icon"),t("超级岛","Island"),t("小岛","Compact"),t("大岛","Expanded"),t("前摄下方","Below camera"),t("自定义","Custom")}[i],15,ink,true);
+            buttons[i]=text(new String[]{t("去向图标","Target icon"),t("超级岛","Island"),t("小岛","Compact"),t("大岛","Expanded"),t("默认","Default"),t("自定义","Custom")}[i],15,ink,true);
             buttons[i].setGravity(Gravity.CENTER);buttons[i].setMinHeight(dp(41));
             weight(i<2?modes:i<4?sizes:positions,buttons[i]);
         }
@@ -1049,30 +1069,40 @@ public final class MainActivity extends Activity {
             else hint.setText(v[5]==1?t("以屏幕中心为原点，向右、向下为正。","Offsets from screen center. Positive values move right and down."):
                     t("图标显示在前置摄像头下方。未识别到前摄位置时，显示在顶部居中。","Below the front camera, or at the top center if its position is unknown."));
         };
-        for(int i=0;i<6;i++){int n=i;buttons[i].setOnClickListener(b->{if(n>=4)v[5]=n-4;else v[0]=n==0?0:n==1?Math.max(1,v[0]):n-1;update.run();});}
+        for(int i=0;i<6;i++){int n=i;buttons[i].setOnClickListener(b->{
+            if(n>=4)v[5]=n-4;else v[0]=n==0?0:n==1?Math.max(1,v[0]):n-1;
+            update.run();
+            if(v[0]==0)preview.show();else preview.hide();
+        });}
         add(form,iconOptions,0);
-        slider(iconOptions,t("图标大小","Icon size"),v,1,28,80,2," dp");
+        slider(iconOptions,t("图标大小","Icon size"),v,1,28,80,2," dp",preview);
         add(iconOptions,offsets,0);
-        slider(offsets,t("横向偏移 X","Horizontal offset X"),v,3,-240,240,2," dp");
-        slider(offsets,t("纵向偏移 Y","Vertical offset Y"),v,4,-480,480,4," dp");
-        slider(form,t("消失时间","Duration"),v,2,2,15,1,t(" 秒"," s"));
+        slider(offsets,t("横向偏移 X","Horizontal offset X"),v,3,-240,240,2," dp",preview);
+        slider(offsets,t("纵向偏移 Y","Vertical offset Y"),v,4,-480,480,4," dp",preview);
+        slider(form,t("消失时间","Duration"),v,2,2,15,1,t(" 秒"," s"),preview);
         if(miuiBubble)add(form,text(t("与小米复制建议同时出现时，跟随系统收起。","When paired with Xiaomi suggestions, both close with the system."),12,muted,false),8);
         update.run();
-        styleDialog(new AlertDialog.Builder(this).setTitle(t("弹出方式选择","Copy popup")).setView(box)
-                .setNegativeButton(t("取消","Cancel"),null)
-                .setNeutralButton(t("恢复默认","Reset"),(d,w)->savePopup(RouteOptions.STANDARD))
-                .setPositiveButton(t("保存","Save"),(d,w)->savePopup(v[0]+","+v[1]+","+v[2]+","+v[3]+","+v[4]+","+v[5])).show());
+        dialog.show();styleDialog(dialog);
     }
-    private void slider(LinearLayout parent,String label,int[] values,int key,int min,int max,int step,String unit){
+    private void slider(LinearLayout parent,String label,int[] values,int key,int min,int max,int step,String unit,IconPreview preview){
         LinearLayout header=row();weight(header,text(label,14,ink,true));
         TextView value=text(values[key]+unit,14,accent,true);header.addView(value);add(parent,header,13);
         SeekBar slider=new SeekBar(this);slider.setMax((max-min)/step);slider.setProgress((values[key]-min)/step);
         slider.setProgressTintList(ColorStateList.valueOf(accent));slider.setThumbTintList(ColorStateList.valueOf(accent));
         slider.setContentDescription(label);slider.setMinimumHeight(dp(35));
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar bar,int i,boolean user){values[key]=min+i*step;value.setText(values[key]+unit);}
-            public void onStartTrackingTouch(SeekBar bar){}
-            public void onStopTrackingTouch(SeekBar bar){}
+            private boolean dragging;
+            public void onProgressChanged(SeekBar bar,int i,boolean user){
+                values[key]=min+i*step;value.setText(values[key]+unit);
+                if(!user)return;
+                if(key==2)preview.reschedule();
+                else if(key==1 || !dragging)preview.show();
+            }
+            public void onStartTrackingTouch(SeekBar bar){dragging=true;}
+            public void onStopTrackingTouch(SeekBar bar){
+                dragging=false;
+                if(key!=2)preview.show();
+            }
         });
         add(parent,slider,2);
     }
@@ -1243,6 +1273,30 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private void contributorsPage(){
+        LinearLayout group=card();add(page,group,16);
+        LinearLayout line=row();line.setMinimumHeight(dp(86));
+        line.setBackground(ripple(0,16));
+        ImageView avatar=new ImageView(this);
+        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        avatar.setBackground(shape(tint,28));avatar.setClipToOutline(true);
+        if(Build.VERSION.SDK_INT>=29)avatar.setForceDarkAllowed(false);
+        line.addView(avatar,dp(52),dp(52));
+        LinearLayout labels=col();labels.setPadding(dp(14),dp(10),dp(5),dp(10));
+        TextView name=text("",17,ink,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(name);
+        add(labels,text(t("液态玻璃效果与弹簧动效","Liquid glass and spring animations"),14,muted,false),4);
+        weight(line,labels);
+        line.addView(new DashboardArt.Glyph(this,Icon.ARROW,accent),dp(19),dp(19));
+        line.setOnClickListener(v->{
+            try{
+                startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(Contributor.PROFILE)).setPackage("com.coolapk.market"));
+            }catch(RuntimeException unavailable){browse(Contributor.PROFILE);}
+        });
+        group.addView(line);
+        contributor.bind(name,avatar);
+    }
+
     private void settingsPage(){
         String[] themes={t("跟随系统","System"),t("浅色","Light"),t("深色","Dark")};
         LinearLayout display=card();add(page,display,16);
@@ -1294,6 +1348,10 @@ public final class MainActivity extends Activity {
                 styleDialog(new AlertDialog.Builder(this).setTitle(t("反馈建议","Send feedback"))
                 .setItems(new String[]{t("酷安","Coolapk"),"GitHub"},(d,w)->browse(w==0?"https://www.coolapk.com/u/3766788":CloudRules.HOME+"/issues"))
                 .setNegativeButton(t("取消","Cancel"),null).show()));
+        insetDivider(tools,51);
+        titleRow(tools,Icon.PEOPLE,t("贡献者","Contributors"),t("感谢参与 LinkChoice 开发的朋友","People who helped build LinkChoice"),()->{
+            settingsScroll=scroll.getScrollY();scrollY[SETTINGS]=0;contributor=new Contributor();render();
+        });
         insetDivider(tools,51);
         titleRow(tools,Icon.HEART,t("支持开发","Support development"),t("微信支付 · 支付宝","WeChat Pay · Alipay"),
                 ()->showSupport(SupportCode.WECHAT));

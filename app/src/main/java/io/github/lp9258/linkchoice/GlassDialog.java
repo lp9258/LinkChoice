@@ -24,24 +24,33 @@ import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
-import android.view.animation.PathInterpolator;
+import android.view.animation.LinearInterpolator;
+import android.graphics.RectF;
+import io.github.lp9258.linkchoice.glass.GlassLensRenderer;
+import io.github.lp9258.linkchoice.glass.LinkPlacement;
+import io.github.lp9258.linkchoice.glass.motion.GlassJelly;
+import io.github.lp9258.linkchoice.glass.motion.GlassMorphFrame;
+import io.github.lp9258.linkchoice.glass.motion.GlassMorphTuning;
+import io.github.lp9258.linkchoice.glass.motion.GlassMotion;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 /** One dialog, with the same measured rows and hit targets as the regular menu. */
 final class GlassDialog extends Dialog {
-    private static final PathInterpolator OPEN = new PathInterpolator(.22f, .24f, .23f, 1f);
-    private static final PathInterpolator CLOSE = new PathInterpolator(.35f, .12f, .55f, 1f);
     private final boolean dark, reduced, frostAllowed;
     private final float density;
+    private final GlassMotion motion = new GlassMotion();
+    private final GlassJelly jelly = new GlassJelly();
+    private final RectF target = new RectF(), shown = new RectF();
     private Pane panel;
     private GlassTouchFrame frame;
     private LinearLayout rows;
-    private View frost, tint;
-    private ValueAnimator motion;
+    private GlassLensRenderer lens;
+    private ValueAnimator clock;
     private boolean closing, above, fromRight;
-    private float fraction;
-    private int width, height;
+    private int width, height, windowWidth, windowHeight, blurLevel;
+    private float outerRadius, sourceHeight;
+    private float releaseTime = -1f;
 
     GlassDialog(Activity activity, boolean dark) {
         super(activity, dark ? android.R.style.Theme_Material_Dialog_NoActionBar
@@ -56,112 +65,195 @@ final class GlassDialog extends Dialog {
                 && activity.getWindowManager().isCrossWindowBlurEnabled();
     }
 
-    Rect setPanel(LinearLayout content, int originX, boolean above, View host, int left, int top, Rect area) {
+    Rect setPanel(LinearLayout content, LinkPlacement anchor, View host, Rect area) {
         rows = content;
-        this.above = above;
+        above = anchor.getOpensAbove();
+        fromRight = anchor.getOpensFromRight();
         width = rows.getMeasuredWidth();
         height = rows.getMeasuredHeight();
-        fromRight = left + originX > area.centerX();
-        GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR, dark
-                ? new int[]{0xff484953, 0xff23242a, 0xff343740}
-                : new int[]{0xffffffff, 0xfff7f9fc, 0xffe7ebf1});
-        surface.setAlpha(246);
-        panel = new Pane(width, height);
-        if (Build.VERSION.SDK_INT >= 31 && frostAllowed && host != null && host.isHardwareAccelerated()) {
-            try {
-                frost = new Frost(host, left, top, width, height, density, surface);
-                panel.addView(frost, new FrameLayout.LayoutParams(-1, -1));
-                surface.setAlpha(dark ? 184 : 155);
-            } catch (RuntimeException | LinkageError unavailable) {
-                // Custom host drawing and GPU effects are optional.
-            }
-        }
-        tint = new View(getContext());
-        tint.setBackground(surface);
-        panel.addView(tint, new FrameLayout.LayoutParams(-1, -1));
-        panel.addView(rows, new FrameLayout.LayoutParams(-1, -1));
-
-        int gutter = Math.round(30f * density);
+        int left = anchor.getLeft(), top = anchor.getTop();
+        int gutter = Math.round(36f * density);
         Rect room = new Rect(Math.min(gutter, left - area.left), Math.min(gutter, top - area.top),
                 Math.min(gutter, area.right - left - width), Math.min(gutter, area.bottom - top - height));
-        frame = new GlassTouchFrame(panel, rows, room, dark, reduced, this::cancel);
+        windowWidth = width + room.left + room.right;
+        windowHeight = height + room.top + room.bottom;
+        target.set(room.left, room.top, room.left + width, room.top + height);
+        RectF source = new RectF(anchor.getSource());
+        source.offset(room.left - left, room.top - top);
+        sourceHeight = source.height();
+        motion.initialize(source, target, 23f * density, density, source, true, new GlassMorphTuning(null, null));
+        motion.retarget(true);
+
+        panel = new Pane(width, height);
+        panel.addView(rows, new FrameLayout.LayoutParams(-1, -1));
+        frame = new GlassTouchFrame(panel, rows, room, dark, reduced, this);
+        boolean sample = frostAllowed && host != null && host.isHardwareAccelerated();
+        if (Build.VERSION.SDK_INT >= 33 && sample) {
+            try {
+                lens = new GlassLensRenderer(host, left - room.left, top - room.top,
+                        windowWidth, windowHeight, dark, this::fallback);
+                frame.addView(lens, 0, new FrameLayout.LayoutParams(-1, -1));
+                // Cast the shadow behind the lens, never between it and the labels.
+                frame.setOutlineProvider(new ViewOutlineProvider() {
+                    @Override public void getOutline(View v, Outline o) {
+                        o.setRoundRect(Math.round(shown.left), Math.round(shown.top),
+                                Math.round(shown.right), Math.round(shown.bottom), outerRadius);
+                        o.setAlpha(.64f);
+                    }
+                });
+                frame.setElevation(panel.getElevation());
+                panel.setElevation(0f);
+            } catch (RuntimeException | LinkageError unavailable) {
+                lens = null;
+            }
+        }
+        if (lens == null) {
+            GradientDrawable surface = surface();
+            if (Build.VERSION.SDK_INT >= 31 && sample) {
+                try {
+                    panel.addView(new Frost(host, left, top, width, height, density, surface),
+                            0, new FrameLayout.LayoutParams(-1, -1));
+                    surface.setAlpha(dark ? 184 : 155);
+                } catch (RuntimeException | LinkageError unavailable) {
+                    // No host graphics required for the opaque fallback.
+                }
+            }
+            View tint = new View(getContext());
+            tint.setBackground(surface);
+            panel.addView(tint, panel.indexOfChild(rows) - 1, new FrameLayout.LayoutParams(-1, -1));
+        }
         setContentView(frame);
         Window window = getWindow();
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         View decor = window.getDecorView();
         decor.setPadding(0, 0, 0, 0);
         if (Build.VERSION.SDK_INT >= 29) decor.setForceDarkAllowed(false);
-        drawPhase(reduced ? 1f : 0f);
+        motion.advanceBy(reduced ? 2f : .012f);
+        render(reduced);
         return room;
     }
 
-    private static float ease(float t, float from, float to) {
-        float u = Math.max(0f, Math.min(1f, (t - from) / (to - from)));
-        return u * u * (3f - 2f * u);
+    private GradientDrawable surface() {
+        return new GradientDrawable(GradientDrawable.Orientation.TL_BR, dark
+                ? new int[]{0xff484953, 0xff23242a, 0xff343740}
+                : new int[]{0xffffffff, 0xfff7f9fc, 0xffe7ebf1});
     }
 
-    /** A single reversible path in panel coordinates. Only the timing changes on exit. */
-    private void drawPhase(float t) {
-        fraction = t;
-        float bead = Math.min(31f * density, Math.min(width, height));
-        float roundSize = bead + (Math.min(width, height) - bead) * t;
-        float fill = ease(t, .24f, 1f);
-        float lens = Math.min(19f * density, width - bead) * (1f - ease(t, 0f, .21f));
-        float w = Math.min(width, roundSize + lens + (width - roundSize) * fill);
-        float h = roundSize + (height - roundSize) * fill;
-        // Hold the near corner at the same end of the link, including when opening upwards.
-        float x = fromRight ? width - w : 0f;
-        float y = above ? height - h : 0f;
-        float round = Math.min(w, h) * .5f;
-        float radius = round + (Math.min(round, density * 23f) - round) * ease(t, .46f, 1f);
-        panel.shape(x, y, w, h, radius);
+    private void fallback() {
+        if (lens == null) return;
+        lens.setVisibility(View.INVISIBLE);
+        lens = null;
+        panel.setBackground(surface());
+    }
 
-        float cx = x + w * .5f, cy = y + h * .5f;
-        float reveal = ease(t, .22f, .84f);
-        if (frost != null) {
-            frost.setPivotX(cx);
-            frost.setPivotY(cy);
-            float zoom = 1f + .19f * (1f - fill);
-            frost.setScaleX(zoom);
-            frost.setScaleY(zoom);
-            tint.setAlpha(.49f + .51f * reveal);
+    // Adapted from GlassMenuSession.liveBounds / draw. Both lobes, rows and hit regions
+    // use the same window coordinates and the same continuous spring state.
+    private void render(boolean settled) {
+        GlassMorphFrame f = motion.getFrame();
+        shown.set(settled && !closing ? target : f.getBounds());
+        jelly.deformMenu(shown, fromRight ? -1f : 1f, above ? -1f : 1f, density, f.getContentProgress());
+        float w = Math.min(windowWidth, shown.width()), h = Math.min(windowHeight, shown.height());
+        float left = Math.max(0, Math.min(shown.left, windowWidth - w));
+        float top = Math.max(0, Math.min(shown.top, windowHeight - h));
+        shown.set(left, top, left + w, top + h);
+        float radius = Math.min(Math.min(f.getRadiusX(), f.getRadiusY()), Math.min(w, h) * .5f);
+        outerRadius = radius;
+        frame.invalidateOutline();
+        float sx = w / width, sy = h / height;
+        panel.setScaleX(sx);
+        panel.setScaleY(sy);
+        panel.setTranslationX(shown.centerX() - target.centerX());
+        panel.setTranslationY(shown.centerY() - target.centerY());
+        panel.shape(0, 0, width, height, Math.min(radius / Math.min(sx, sy), Math.min(width, height) * .5f));
+        if (Build.VERSION.SDK_INT >= 33 && lens != null) {
+            try {
+                lens.update(shown, radius, f, jelly);
+            } catch (RuntimeException | LinkageError failure) {
+                fallback();
+            }
         }
-        // Follow the lens instead of zooming about the final menu centre. The background
-        // already provides the blur, so the text needs no separate off-screen blur passes.
-        float scale = 1f - .26f * (1f - t);
-        rows.setTranslationX(cx - width * .5f);
-        rows.setTranslationY(cy - height * .5f);
-        rows.setScaleX(scale);
-        rows.setScaleY(scale);
-        rows.setAlpha(reveal);
+        rows.setScaleX(f.getContentZoom());
+        rows.setScaleY(f.getContentZoom());
+        rows.setAlpha(f.getRowsOpacity());
+        // Quantize the temporary text blur. Only two transitions allocate a filter.
+        if (Build.VERSION.SDK_INT >= 31 && frostAllowed && !reduced) {
+            int level = f.getContentBlur() > 9f * density ? 2 : f.getContentBlur() > 2f * density ? 1 : 0;
+            if (level != blurLevel) {
+                blurLevel = level;
+                float size = (level == 2 ? 3f : 1.5f) * density;
+                rows.setRenderEffect(level == 0 ? null : RenderEffect.createBlurEffect(size, size, Shader.TileMode.CLAMP));
+            }
+        }
     }
 
+    // Drive the upstream analytic springs with elapsed time. There is no idle frame loop.
     private void play(boolean cancel) {
-        final boolean reverse = closing;
-        final float dx = panel.getTranslationX(), dy = panel.getTranslationY();
-        final float sx = panel.getScaleX() - 1f, sy = panel.getScaleY() - 1f;
-        motion = ValueAnimator.ofFloat(fraction, reverse ? 0f : 1f);
-        motion.setInterpolator(reverse ? CLOSE : OPEN);
-        motion.setDuration(reverse ? Math.max(64, Math.round(182 * fraction)) : 225);
-        motion.addUpdateListener(a -> {
-            drawPhase((float) a.getAnimatedValue());
-            if (reverse) {
-                // Unwind any pull from a drag selection before reaching the starting lens.
-                float remaining = 1f - a.getAnimatedFraction();
-                panel.setScaleX(1f + sx * remaining);
-                panel.setScaleY(1f + sy * remaining);
-                panel.setTranslationX(dx * remaining);
-                panel.setTranslationY(dy * remaining);
-                panel.setAlpha(ease(remaining, 0f, .055f));
+        if (clock != null) return;
+        final long duration = closing ? 222 : 750;
+        clock = ValueAnimator.ofFloat(0f, 1f);
+        clock.setInterpolator(new LinearInterpolator());
+        clock.setDuration(duration);
+        clock.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            float last;
+            @Override public void onAnimationUpdate(ValueAnimator a) {
+                float progress = a.getAnimatedFraction();
+                float dt = (progress - last) * duration * .001f;
+                last = progress;
+                boolean done = motion.advanceBy(dt * (closing ? 1.32f : 1.9f));
+                jelly.advance(dt * 1.65f);
+                // End sub-pixel oscillations on release, but never snap a live drag.
+                if (releaseTime >= 0f && (releaseTime += dt) >= .38f) {
+                    jelly.advance(2f);
+                    releaseTime = -1f;
+                }
+                if (closing) {
+                    // The upstream lens leaves its source button visible. Here the
+                    // source is plain text, so retire both lobes on arrival.
+                    float remaining = motion.getFrame().getBounds().height() / sourceHeight;
+                    float fade = Math.max(0f, Math.min(1f, (remaining - 1f) * .5f));
+                    if (done || fade <= .01f || progress >= 1f) {
+                        frame.setAlpha(0f);
+                        stopClock();
+                        finishClose(cancel);
+                        return;
+                    }
+                    float alpha = Math.min(frame.getAlpha(), fade * fade * (3f - 2f * fade));
+                    frame.setAlpha(alpha);
+                }
+                render(done);
+                if (!closing && done && jelly.isSettled() && progress < 1f) {
+                    releaseTime = -1f;
+                    stopClock();
+                }
             }
         });
-        motion.addListener(new AnimatorListenerAdapter() {
+        clock.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator a) {
-                motion = null;
-                if (reverse) finishClose(cancel);
+                clock = null;
+                if (closing) finishClose(cancel);
+                else if (!jelly.isSettled()) play(false);
             }
         });
-        motion.start();
+        clock.start();
+    }
+
+    void press(float x, float y) {
+        releaseTime = -1f;
+        jelly.down(x, y);
+        play(false);
+    }
+
+    void drag(float x, float y) {
+        jelly.move(x, y);
+        play(false);
+    }
+
+    void release(boolean rebound) {
+        jelly.release();
+        if (rebound) {
+            releaseTime = 0f;
+            play(false);
+        }
     }
 
     @Override public void onAttachedToWindow() {
@@ -173,11 +265,8 @@ final class GlassDialog extends Dialog {
         return closing || super.dispatchTouchEvent(event);
     }
 
-    @Override public void cancel() {
-        close(true);
-    }
+    @Override public void cancel() { close(true); }
 
-    /** Start closing now; the selected action can run immediately, exactly once. */
     boolean select() {
         if (closing || !isShowing()) return false;
         close(false);
@@ -187,10 +276,13 @@ final class GlassDialog extends Dialog {
     private void close(boolean cancel) {
         if (closing) return;
         closing = true;
-        if (panel != null) stopMotion();
-        if (reduced || !isShowing() || panel == null || !panel.isAttachedToWindow() || fraction <= 0f) {
+        stopClock();
+        if (frame != null) frame.stop();
+        if (reduced || !isShowing() || panel == null || !panel.isAttachedToWindow()) {
             finishClose(cancel);
         } else {
+            jelly.release();
+            motion.retarget(false);
             play(cancel);
         }
     }
@@ -200,17 +292,16 @@ final class GlassDialog extends Dialog {
         else super.dismiss();
     }
 
-    private void stopMotion() {
-        if (motion != null) {
-            motion.removeAllListeners();
-            motion.cancel();
-            motion = null;
-        }
-        if (frame != null) frame.stop();
+    private void stopClock() {
+        if (clock == null) return;
+        clock.removeAllListeners();
+        clock.cancel();
+        clock = null;
     }
 
     @Override protected void onStop() {
-        if (panel != null) stopMotion();
+        stopClock();
+        if (frame != null) frame.stop();
         super.onStop();
     }
 
@@ -237,6 +328,7 @@ final class GlassDialog extends Dialog {
         }
 
         void shape(float x, float y, float w, float h, float r) {
+            if (radius == r && shape.width() == w && shape.height() == h) return;
             shape.set(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h));
             radius = r;
             invalidateOutline();
@@ -255,7 +347,7 @@ final class GlassDialog extends Dialog {
             }
             super.dispatchDraw(c);
             float pad = rim.getStrokeWidth() * .5f;
-            c.drawRoundRect(shape.left + pad, shape.top + pad, shape.right - pad,
+            if (lens == null) c.drawRoundRect(shape.left + pad, shape.top + pad, shape.right - pad,
                     shape.bottom - pad, radius - pad, radius - pad, rim);
             c.restoreToCount(save);
         }

@@ -191,29 +191,20 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
         if(cancelIsland!=null){cancelIsland.run();cancelIsland=null;}
         if(popup!=null) {try {popup.dismiss();}catch(RuntimeException ignored){} popup=null;}
     }
-    void show(Activity a,AppRoute route,Runnable open,Presentation pair) {
-        View root=a.getWindow().getDecorView();
-        if (!root.isAttachedToWindow()) return;
-        float dp=a.getResources().getDisplayMetrics().density;
-        GradientDrawable pill=new GradientDrawable();
-        RouteOptions.Popup options=RouteOptions.popup;
+    /** One screen-space placement for the real action and the non-interactive preview. */
+    static Rect iconBounds(View root,RouteOptions.Popup options){
+        if(!root.isAttachedToWindow())return null;
+        float dp=root.getResources().getDisplayMetrics().density;
         // The system owns both island sizes. A missing notification can only fall back
         // to the normal one-tap icon, never a second, simulated island over the host.
         boolean custom=options.style==0 && options.custom;
         Rect visible=new Rect();root.getWindowVisibleDisplayFrame(visible);
         int[] xy=new int[2];root.getLocationOnScreen(xy);
-        if(!visible.intersect(xy[0],xy[1],xy[0]+root.getWidth(),xy[1]+root.getHeight()))return;
+        if(!visible.intersect(xy[0],xy[1],xy[0]+root.getWidth(),xy[1]+root.getHeight()))return null;
         int gap=Math.round(dp*7);
         visible.inset(gap,gap);
-        if(visible.width()<dp*35 || visible.height()<dp*50)return;
+        if(visible.width()<dp*35 || visible.height()<dp*50)return null;
         int size=Math.min(Math.min(visible.width(),visible.height()),Math.round(options.size*dp));
-        ImageView logo=new ImageView(a);
-        if(Build.VERSION.SDK_INT>=29)logo.setForceDarkAllowed(false);
-        logo.setImageTintList(null);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if(route.icon!=null)logo.setImageDrawable(route.icon);
-        else logo.setImageResource(android.R.drawable.ic_menu_view);
-        String desc=RuleBook.t("在 "+route.name+" 中打开","Open in "+route.name);
         Rect screen=new Rect(xy[0],xy[1],xy[0]+root.getWidth(),xy[1]+root.getHeight());
         Rect camera=null;
         if(!custom && Build.VERSION.SDK_INT>=28){
@@ -229,16 +220,35 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
                 }
             }
         }
-        Rect box=destination(visible,screen,camera,size,gap,custom,Math.round(options.x*dp),Math.round(options.y*dp));
-        pill.setColor(0xFFFFFFFF);pill.setCornerRadius(size*.25f);
-        logo.setBackground(pill);logo.setClipToOutline(true);logo.setContentDescription(desc);
-        logo.setPadding(0,0,0,0);
-        View content=logo;
-        PopupWindow window=new PopupWindow(content,box.width(),box.height(),false);
+        return destination(visible,screen,camera,size,gap,custom,Math.round(options.x*dp),Math.round(options.y*dp));
+    }
+
+    static PopupWindow iconWindow(ImageView logo,Rect box){
+        float dp=logo.getResources().getDisplayMetrics().density;
+        if(Build.VERSION.SDK_INT>=29)logo.setForceDarkAllowed(false);
+        logo.setImageTintList(null);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        GradientDrawable pill=new GradientDrawable();
+        pill.setColor(0xFFFFFFFF);pill.setCornerRadius(box.width()*.25f);
+        logo.setBackground(pill);logo.setClipToOutline(true);logo.setPadding(0,0,0,0);
+        PopupWindow window=new PopupWindow(logo,box.width(),box.height(),false);
         window.setBackgroundDrawable(new ColorDrawable(0));window.setElevation(dp*2);window.setAnimationStyle(0);
         if(Build.VERSION.SDK_INT>=29)window.setTouchModal(false);
         window.setOutsideTouchable(false);
         window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        return window;
+    }
+
+    void show(Activity a,AppRoute route,Runnable open,Presentation pair) {
+        View root=a.getWindow().getDecorView();
+        Rect box=iconBounds(root,RouteOptions.popup);
+        if(box==null)return;
+        int[] xy=new int[2];root.getLocationOnScreen(xy);
+        ImageView content=new ImageView(a);
+        if(route.icon!=null)content.setImageDrawable(route.icon);
+        else content.setImageResource(android.R.drawable.ic_menu_view);
+        content.setContentDescription(RuleBook.t("在 "+route.name+" 中打开","Open in "+route.name));
+        PopupWindow window=iconWindow(content,box);
         content.setOnClickListener(v->{
             if(popup!=window)return;
             open.run();
