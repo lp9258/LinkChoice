@@ -26,19 +26,6 @@
 
 </div>
 
-**[Download the v1.8 APK](https://github.com/lp9258/LinkChoice/releases/download/v1.8/LinkChoice-1.8.apk)** · [Release notes](https://github.com/lp9258/LinkChoice/releases/tag/v1.8)
-
-> **Upgrading from v1.7?** Install over the existing version, then restart the apps in scope.<br/>
-> **Upgrading from v1.6 or earlier?** The package name changed to `io.github.lp9258.linkchoice`. Keep a copy of your custom rules, disable the old module in LSPosed, enable the new one and select your apps again. Settings do not migrate automatically.
-
-### What’s new in v1.8
-
-- **Link menu** opens at the line you tap, even when a link wraps. The glass bubble fades as it returns to the link.
-- **Target icon preview** in **Settings → Copy popup** updates as you resize the icon. Release the X or Y slider to check its position. The preview follows your chosen duration. Tap **Save** to apply your changes.
-- **Glass navigation** works with both floating and fixed bottom bars. New installs start with the Ocean accent, and the LSPosed module icon is now blue.
-- **Settings → Contributors** shows who worked on each feature. Tap an entry to open their Coolapk profile.
-
----
 
 ## Preview
 
