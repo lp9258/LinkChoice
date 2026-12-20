@@ -3,7 +3,22 @@
     <uses-permission android:name="io.github.lp9258.linkchoice.permission.PROBE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <queries>
+        <!-- Resolve vendor startup screens without broad package visibility. -->
+        <package android:name="com.miui.securitycenter"/>
+        <package android:name="com.hihonor.systemmanager"/>
+        <package android:name="com.huawei.systemmanager"/>
+        <package android:name="com.vivo.permissionmanager"/>
+        <package android:name="com.iqoo.secure"/>
+        <package android:name="com.oplus.safecenter"/>
+        <package android:name="com.coloros.safecenter"/>
+        <package android:name="com.oppo.safe"/>
+        <package android:name="com.oneplus.security"/>
+        <package android:name="com.samsung.android.lool"/>
+        <package android:name="com.samsung.android.sm"/>
+        <package android:name="com.asus.mobilemanager"/>
+        <package android:name="com.meizu.safe"/>
         <provider android:authorities="miui.statusbar.notification.public"/>
         <package android:name="com.xiaomi.aicr"/>
         <package android:name="com.github.android"/>
@@ -32,11 +47,13 @@
             <data android:scheme="http" />
         </intent>
     </queries>
-    <application android:name=".ModuleApp" android:description="@string/module_desc" android:label="@string/app_name" android:icon="@mipmap/ic_launcher_blue" android:roundIcon="@mipmap/ic_launcher_blue"
+    <!-- The module keeps the Ocean icon. Only launcher aliases follow the user's theme. -->
+    <application android:name=".ModuleApp" android:description="@string/module_desc" android:label="@string/app_name" android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.Dialog.Alert">
         <provider android:name="io.github.libxposed.service.XposedProvider"
             android:authorities="io.github.lp9258.linkchoice.XposedService" android:exported="true" />
         <activity android:name=".MainActivity" android:launchMode="singleTask" android:exported="true"
+            android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -98,6 +115,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias android:name=".Launcher8" android:enabled="false" android:icon="@mipmap/ic_launcher_coral" android:roundIcon="@mipmap/ic_launcher_coral" android:label="@string/name_zh" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher9" android:enabled="false" android:icon="@mipmap/ic_launcher_lime" android:roundIcon="@mipmap/ic_launcher_lime" android:label="@string/name_zh" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher10" android:enabled="false" android:icon="@mipmap/ic_launcher_orchid" android:roundIcon="@mipmap/ic_launcher_orchid" android:label="@string/name_zh" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Launcher11" android:enabled="false" android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora" android:label="@string/name_zh" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".LauncherEn" android:enabled="false" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -141,6 +182,30 @@
             </intent-filter>
         </activity-alias>
         <activity-alias android:name=".LauncherEn7" android:enabled="false" android:icon="@mipmap/ic_launcher_graphite" android:roundIcon="@mipmap/ic_launcher_graphite" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherEn8" android:enabled="false" android:icon="@mipmap/ic_launcher_coral" android:roundIcon="@mipmap/ic_launcher_coral" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherEn9" android:enabled="false" android:icon="@mipmap/ic_launcher_lime" android:roundIcon="@mipmap/ic_launcher_lime" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherEn10" android:enabled="false" android:icon="@mipmap/ic_launcher_orchid" android:roundIcon="@mipmap/ic_launcher_orchid" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherEn11" android:enabled="false" android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora" android:label="@string/name_en" android:targetActivity=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

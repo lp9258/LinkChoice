@@ -35,7 +35,7 @@ final class IconPreview {
 
     void show(){
         if(values[0]!=0 || !dialog.isShowing() || owner.isFinishing() || owner.isDestroyed())return;
-        Rect box=CopyJump.iconBounds(root,new RouteOptions.Popup(encode(values)));
+        Rect box=CopyJump.iconBounds(root,values[1],values[5]==1,values[3],values[4]);
         if(box==null)return;
         int[] origin=new int[2];
         root.getLocationOnScreen(origin);

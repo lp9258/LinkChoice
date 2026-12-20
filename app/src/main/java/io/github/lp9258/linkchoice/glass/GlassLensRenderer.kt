@@ -19,6 +19,7 @@ internal class GlassLensRenderer(
         private val shader by lazy { RuntimeShader(LENS_AGSL) }
         private const val LENS_AGSL = """
             uniform shader content;
+            uniform float dockBackdrop;
             uniform float  margin;
             uniform float2 viewSize;
             uniform float4 shape1;    // 真实主形状（触摸凸起的尺度用它）
@@ -169,11 +170,13 @@ internal class GlassLensRenderer(
                         (content.eval(cB).b + content.eval(cB1).b + content.eval(cB2).b) / 3.0
                     );
                 } else {
-                    col = float3(
-                        content.eval(cR).r,
-                        content.eval(cG).g,
-                        content.eval(cB).b
-                    );
+                    // A partially redrawn dock can lose some child samples. Composite
+                    // those premultiplied samples over the neutral glass color.
+                    half4 red = content.eval(cR);
+                    half4 green = content.eval(cG);
+                    half4 blue = content.eval(cB);
+                    col = float3(red.r, green.g, blue.b);
+                    col += (float3(1.0) - float3(red.a, green.a, blue.a)) * tintColor.rgb * dockBackdrop;
                 }
 
                 // 饱和度（合并进同一 pass）；提饱和端走 vibrancy 曲线：低饱和
@@ -258,7 +261,7 @@ internal class GlassLensRenderer(
                 glassTint = (accent and 0xffffff) or (if (selected) 0x31000000 else 0x09000000),
                 dim = 0f, saturation = 143f, press = 0f, touchX = 0f, touchY = 0f, touchAmp = 0f
             )
-            return buildEffect(shader, params, 0, width, height)
+            return buildEffect(shader, params, 0, width, height, dock = true)
         }
 
         private fun buildEffect(
@@ -266,8 +269,10 @@ internal class GlassLensRenderer(
             p: LensParams,
             margin: Int,
             width: Int,
-            height: Int
+            height: Int,
+            dock: Boolean = false
         ): RenderEffect {
+            sh.setFloatUniform("dockBackdrop", if (dock) 1f else 0f)
             sh.setFloatUniform("margin", margin.toFloat())
             sh.setFloatUniform("viewSize", width.toFloat(), height.toFloat())
             sh.setFloatUniform("shape1", p.shape1CX, p.shape1CY, p.shape1HW, p.shape1HH)

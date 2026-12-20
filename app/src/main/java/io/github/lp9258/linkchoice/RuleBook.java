@@ -258,6 +258,19 @@ final class RuleBook {
         } catch (RuntimeException serviceLost) {return false;}
     }
 
+    // Only the module process owns this file. Keep the authorization index
+    // independent of mutable editor rows and rebuild after each successful save.
+    private static java.util.Set<String> copyTargets;
+    static synchronized boolean copyAllowed(Context ctx,String pkg){
+        if(copyTargets==null){
+            List<Rule> rules;
+            try{rules=load(ctx);}
+            catch(IOException | JSONException | IllegalArgumentException invalid){return false;}
+            copyTargets=new java.util.HashSet<>();
+            for(Rule r:rules)if(r.copy && r.enabled)copyTargets.add(r.pkg);
+        }
+        return copyTargets.contains(pkg);
+    }
     static synchronized boolean save(Context ctx, List<Rule> rules) {
         AtomicFile file = file(ctx);
         FileOutputStream stream = null;
@@ -271,6 +284,7 @@ final class RuleBook {
             stream = file.startWrite();
             stream.write(data.toString().getBytes(StandardCharsets.UTF_8));
             file.finishWrite(stream);
+            copyTargets=null;
             return true;
         } catch (IOException | JSONException failure) {
             if (stream != null) file.failWrite(stream);

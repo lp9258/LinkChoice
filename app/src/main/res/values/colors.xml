@@ -1,10 +1,13 @@
 <resources>
-    <color name="launcher_green">#007860</color>
-    <color name="ic_launcher_blue">#1F5BB1</color>
-    <color name="ic_launcher_violet">#6F46AB</color>
-    <color name="ic_launcher_rose">#A33462</color>
-    <color name="ic_launcher_amber">#9B4C12</color>
-    <color name="ic_launcher_teal">#006D82</color>
-    <color name="ic_launcher_indigo">#444BB2</color>
-    <color name="ic_launcher_graphite">#424B58</color>
+    <color name="launcher_green">#139A80</color>
+    <color name="ic_launcher_violet">#6F54F0</color>
+    <color name="ic_launcher_rose">#DE3A76</color>
+    <color name="ic_launcher_amber">#EE781C</color>
+    <color name="ic_launcher_teal">#0E8BB0</color>
+    <color name="ic_launcher_indigo">#3E56E0</color>
+    <color name="ic_launcher_graphite">#415066</color>
+    <color name="ic_launcher_coral">#E65548</color>
+    <color name="ic_launcher_lime">#589E22</color>
+    <color name="ic_launcher_orchid">#B542B7</color>
+    <color name="ic_launcher_aurora">#0F82A0</color>
 </resources>

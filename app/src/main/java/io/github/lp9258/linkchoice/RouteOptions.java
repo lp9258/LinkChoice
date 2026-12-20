@@ -13,16 +13,24 @@ final class RouteOptions {
     static volatile List<LinkMenu.Choice> order=parseOrder(DEFAULT);
     static volatile Set<String> sources=Collections.emptySet();
     static final String POPUP="popup15", STANDARD="0,44,5,0,0,0";
-    static volatile boolean nativeIsland;
+    // Preserve stored mode numbers. Old compact islands (1) now open expanded (2).
+    static final int ICON=0, NATIVE_ISLAND=2, NOTIFICATION=3, LIVE=4;
+    static boolean island(int style){return style==NATIVE_ISLAND;}
     static volatile Popup popup=new Popup(STANDARD);
     static final class Popup {
         final int style,size,seconds,x,y;
         final boolean custom;
         Popup(String value){
             String[] a=value.split(",");
-            style=part(a,0,0,0,2);size=part(a,1,44,28,80);seconds=part(a,2,5,2,15);
+            int mode=part(a,0,ICON,ICON,LIVE);
+            style=mode==1?NATIVE_ISLAND:mode;
+            size=part(a,1,44,28,80);seconds=part(a,2,5,2,15);
             custom=part(a,5,0,0,1)==1;
-            x=part(a,3,0,-240,240);y=part(a,4,0,-480,480);
+            // The visible window, not a fixed phone size, sets the usable offset range.
+            x=part(a,3,0,-4096,4096);y=part(a,4,0,-4096,4096);
+        }
+        String withStyle(int mode){
+            return mode+","+size+","+seconds+","+x+","+y+","+(custom?1:0);
         }
         private static int part(String[] a,int i,int fallback,int min,int max){
             try{return Math.max(min,Math.min(max,Integer.parseInt(a[i])));}
@@ -83,7 +91,6 @@ final class RouteOptions {
     static void read(SharedPreferences prefs) {
         order=parseOrder(prefs.getString(ORDER,DEFAULT));
         sources=new HashSet<>(Arrays.asList(prefs.getString(SOURCES,"").split(",")));
-        nativeIsland=prefs.getBoolean("nativeIsland",false);
         popup=new Popup(prefs.getString(POPUP,STANDARD));
         exclusions=Collections.unmodifiableMap(parse(prefs.getString(SKIP,"{}")));
     }

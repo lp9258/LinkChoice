@@ -9,8 +9,8 @@ android {
         applicationId 'io.github.lp9258.linkchoice'
         minSdk 27
         targetSdk 35
-        versionCode 51
-        versionName '1.8'
+        versionCode 61
+        versionName '1.9'
     }
     kotlinOptions { jvmTarget = "17" }
     compileOptions {

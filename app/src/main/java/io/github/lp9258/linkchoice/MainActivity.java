@@ -115,6 +115,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         prefs=getSharedPreferences("dashboard",MODE_PRIVATE);
+        surface=CopySurface.detect(this);
+        surface.prepare(prefs);
         RuleBook.options(prefs);
         fromManager=manager(getIntent());
         floating=prefs.getBoolean("floating",true);
@@ -128,20 +130,20 @@ public final class MainActivity extends Activity {
             android.content.pm.PackageInfo app=getPackageManager().getPackageInfo(getPackageName(),0);
             version=app.versionName;buildNumber=app.versionCode;
         }
-        catch (PackageManager.NameNotFoundException ignored) {version="1.8";}
+        catch (PackageManager.NameNotFoundException ignored) {version="1.9";}
         compact=getResources().getConfiguration().screenHeightDp<700;
         setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(state);
         ink = dark ? 0xFFF2F5F7 : 0xFF172126;
         muted = dark ? 0xFFA4B2BD : 0xFF63717D;
-        paper = dark ? 0xFF1D2228 : 0xFFFFFFFF;
-        canvas = dark ? 0xFF101317 : 0xFFF3F5F8;
-        colorKey=Math.max(0,Math.min(Palette.DAY.length-1,prefs.getInt("colorKey",Palette.OCEAN)));
+        colorKey=Math.max(0,Math.min(Palette.DAY.length-1,prefs.getInt("colorKey",Palette.DEFAULT_COLOR)));
         launcherIcon=new LauncherIcon(this);
         String name=t("链选","LinkChoice");
         setTaskDescription(new ActivityManager.TaskDescription(name));
         accent=(dark?Palette.NIGHT:Palette.DAY)[colorKey];
-        tint=Palette.mix(paper,accent,dark?.17f:.105f);
+        canvas=Palette.surface(accent,dark);
+        paper=dark?Palette.mix(0xFF161A22,accent,.018f):0xFFFFFFFF;
+        tint=Palette.tile(paper,accent,dark);
         border = dark ? 0xFF30363C : 0xFFEAEDF0;
         if (state != null) {
             if(state.getBoolean("contributors"))contributor=new Contributor();
@@ -226,8 +228,8 @@ public final class MainActivity extends Activity {
         render();
         loadMarketName();
         preloadApps();
-        if(state==null)root.post(this::askNotifications);
-        else if(state.containsKey("supportCode")){
+        if(state!=null && state.getBoolean("islandSetup"))root.post(this::islandSetup);
+        else if(state!=null && state.containsKey("supportCode")){
             int selected=state.getInt("supportCode");
             if(selected>=0 && selected<SupportCode.values().length)
                 root.post(()->showSupport(SupportCode.values()[selected]));
@@ -253,7 +255,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
-        if(isXiaomi())IslandReceiver.probe(this);
+        root.post(this::askNotifications);
         ModuleApp.onChange=()->{reload(); rebuild(); resample();};
         boolean active=connected, shared=synced;
         Set<String> beforeTargets=new HashSet<>(availableTargets);
@@ -306,6 +308,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        if(accessDialog!=null && accessDialog.isShowing())out.putBoolean("islandSetup",true);
         if(supportDialog!=null && supportDialog.isShowing())out.putInt("supportCode",selectedCode.ordinal());
         remember();
         out.putString("source",source);out.putString("sourceQuery",sourceQuery);
@@ -324,7 +327,7 @@ public final class MainActivity extends Activity {
             if (next==APPS && source!=null){source=null;scrollY[APPS]=sourceScroll;render();return;}
             if (next==RULES && group!=null) { closeGroup();return; }
             if (next==SETTINGS && contributor!=null) {contributor=null;scrollY[SETTINGS]=settingsScroll;render();return;}
-            if (next==SETTINGS && labOpen) {labOpen=false; scrollY[SETTINGS]=0; render();return;}
+            if (next==SETTINGS && labOpen) {labOpen=false; scrollY[SETTINGS]=settingsScroll; render();return;}
             scroll.smoothScrollTo(0,0); return;
         }
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(),0);
@@ -384,7 +387,7 @@ public final class MainActivity extends Activity {
                 appList(true);
             }
         } else if (tab==RULES) {
-            TextView create=text(t("＋ 新建","＋ Add"),14,dark?0xFF08382E:0xFFFFFFFF,true);
+            TextView create=text(t("＋ 新建","＋ Add"),14,dark?0xFF151925:0xFFFFFFFF,true);
             create.setGravity(Gravity.CENTER); create.setPadding(dp(15),dp(9),dp(15),dp(9));
             create.setBackground(ripple(accent,24)); create.setOnClickListener(v->editor(-1,null,group));
             heading.addView(create);
@@ -396,7 +399,7 @@ public final class MainActivity extends Activity {
             LinearLayout item=col(); item.setGravity(Gravity.CENTER); item.setSelected(i==tab);
             item.setContentDescription(TABS[i]); item.setFocusable(true);
             item.setBackground(ripple(0,25)); item.setOnClickListener(v->go(index));
-            int navInk=i==tab?(accent):ink;
+            int navInk=i==tab?Palette.mix(accent,dark?0xFFFFFFFF:0xFF000000,dark?.10f:.13f):ink;
             item.addView(new DashboardArt.Glyph(this,ICONS[i],navInk),dp(21),dp(21));
             TextView label=text(TABS[i],11,navInk,i==tab);
             label.setGravity(Gravity.CENTER);
@@ -410,17 +413,18 @@ public final class MainActivity extends Activity {
 
     private void home() {
         FrameLayout hero=new FrameLayout(this);
-        GradientDrawable grad=new GradientDrawable(GradientDrawable.Orientation.BL_TR,
-                Palette.hero(colorKey));
+        int[] colors=Palette.hero(colorKey,dark);
+        GradientDrawable grad=new GradientDrawable(GradientDrawable.Orientation.BL_TR,colors);
         grad.setCornerRadius(dp(28)); hero.setBackground(grad); hero.setClipToOutline(true);
         add(page,hero,compact?11:17);
-        hero.addView(new DashboardArt.Links(this,colorKey),new FrameLayout.LayoutParams(-1,-1));
+        hero.addView(new DashboardArt.Links(this,colorKey,colors[0]),new FrameLayout.LayoutParams(-1,-1));
         LinearLayout content=col(); content.setPadding(dp(13),dp(compact?15:21),dp(13),dp(compact?10:13));
         hero.addView(content,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout status=row(); status.setPadding(dp(8),0,dp(4),0);
         View dot=new View(this); dot.setBackground(shape(connected?0xFFABFFAB:0xFFFFCF78,8));
         status.addView(dot,dp(9),dp(9));
         TextView state=text(connected?t("模块已激活","Module active"):t("待确认激活","Not connected"),23,0xFFFFFFFF,true);
+        state.setShadowLayer(dp(2),0,dp(1),0x36000000);
         state.setTypeface(Typeface.DEFAULT_BOLD); state.setPadding(dp(8),0,0,0); status.addView(state);
         add(content,status,0);
         String statusText;
@@ -428,10 +432,15 @@ public final class MainActivity extends Activity {
         else if(!synced)statusText=t("LSPosed 已连接 · 配置待应用","LSPosed · Settings pending");
         else if(rules.isEmpty())statusText=t("LSPosed 已连接 · 暂无规则","LSPosed · No rules yet");
         else statusText=t("LSPosed 已连接 · 配置已生效","LSPosed · Settings applied");
-        TextView detail=text(statusText,12,0xEEFFFFFF,false);
+        TextView detail=text(statusText,12,0xFFFFFFFF,false);
+        detail.setShadowLayer(dp(2),0,dp(1),0x51000000);
         detail.setPadding(dp(8),0,dp(66),0); add(content,detail,6);
         LinearLayout stats=row(); stats.setPadding(0,dp(compact?6:9),0,dp(compact?7:10));
-        GradientDrawable glass=shape(0x1DFFFFFF,18); glass.setStroke(1,0x46FFFFFF);
+        // Preserve the bright end of the artwork and shade only the stats below it.
+        int shade=Palette.hero(colorKey,true)[0]&0xFFFFFF;
+        GradientDrawable glass=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0x12FFFFFF,shade|0x44000000});
+        glass.setCornerRadius(dp(18)); glass.setStroke(1,0x46FFFFFF);
         stats.setBackground(glass); add(content,stats,compact?17:23);
         responseNumber=metric(stats,t("活动应用","Active apps"),"",Icon.APPS);
         View split=new View(this); split.setBackgroundColor(0x47FFFFFF); stats.addView(split,1,dp(36));
@@ -510,12 +519,13 @@ public final class MainActivity extends Activity {
         value.setSingleLine();value.setAutoSizeTextTypeUniformWithConfiguration(15,27,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         figure.addView(value,new LinearLayout.LayoutParams(-1,dp(37)));
         if (!suffix.isEmpty()) {
-            TextView total=text(suffix,15,0xCFECFFF9,true);
+            TextView total=text(suffix,15,0xCFFFFFFF,true);
             total.setPadding(0,0,0,dp(2)); figure.addView(total);
         }
         group.addView(figure);
-        LinearLayout legend=row(); legend.addView(new DashboardArt.Glyph(this,icon,0xEFFFFFFF),dp(15),dp(15));
-        TextView hint=text(label,12,0xF5FFFFFF,false); hint.setPadding(dp(5),0,0,0);
+        LinearLayout legend=row(); legend.addView(new DashboardArt.Glyph(this,icon,0xFFFFFFFF),dp(15),dp(15));
+        TextView hint=text(label,12,0xFFFFFFFF,false); hint.setPadding(dp(5),0,0,0);
+        hint.setShadowLayer(dp(2),0,dp(1),0x51000000);
         legend.addView(hint); add(group,legend,3); weight(parent,group); return value;
     }
 
@@ -796,7 +806,7 @@ public final class MainActivity extends Activity {
         LinearLayout actions=row();add(sheet,actions,15);
         TextView cancel=action(t("取消","Cancel")),stop=action(t("确认停止","Stop apps"));
         cancel.setBackground(ripple(canvas,24));cancel.setTextColor(ink);
-        stop.setBackground(ripple(accent,24));stop.setTextColor(dark?0xFF0F2F28:0xFFFFFFFF);
+        stop.setBackground(ripple(accent,24));stop.setTextColor(dark?0xFF151925:0xFFFFFFFF);
         weight(actions,cancel);actions.addView(new View(this),dp(10),1);weight(actions,stop);
         AlertDialog dialog=new AlertDialog.Builder(this).setView(sheet).create();
         cancel.setOnClickListener(v->dialog.dismiss());
@@ -806,33 +816,42 @@ public final class MainActivity extends Activity {
 
     private void orderDialog(){
         List<LinkMenu.Choice> order=new ArrayList<>(RouteOptions.order);
-        LinearLayout list=col();list.setPadding(dp(19),dp(12),dp(19),0);
+        LinearLayout list=col();list.setPadding(dp(22),dp(9),dp(12),0);
+        ScrollView viewport=new ScrollView(this);viewport.addView(list);
         fillOrder(list,order);
         styleDialog(new AlertDialog.Builder(this).setTitle(t("弹出项排列顺序","Menu order"))
-                .setView(list).setNegativeButton(t("取消","Cancel"),null)
+                .setView(viewport).setNegativeButton(t("取消","Cancel"),null)
                 .setPositiveButton(t("保存","Save"),(d,w)->{
                     prefs.edit().putString(RouteOptions.ORDER,TextUtils.join(",",order)).apply();
                     reload();rebuild();
-                }).show());
+                }).show(),304);
     }
     private void fillOrder(LinearLayout list,List<LinkMenu.Choice> order){
         list.removeAllViews();
         for(int i=0;i<order.size();i++){
             int pos=i;
-            LinearLayout line=row();line.setMinimumHeight(dp(58));
-            String name=RouteOptions.label(order.get(i));
-            weight(line,text(name,16,ink,true));
+            LinkMenu.Choice item=order.get(i);
+            String name=RouteOptions.label(item);
+            Icon glyph=item==LinkMenu.Choice.APP?Icon.APPS:item==LinkMenu.Choice.INTERNAL?Icon.WINDOW:
+                    item==LinkMenu.Choice.EXTERNAL?Icon.GLOBE:Icon.COPY;
+            if(i>0)insetDivider(list,30);
+            LinearLayout line=row();line.setMinimumHeight(dp(52));
+            line.addView(new DashboardArt.Glyph(this,glyph,muted),dp(20),dp(20));
+            TextView label=text(name,15,ink,true);
+            label.setPadding(dp(10),dp(6),0,dp(6));weight(line,label);
             for(int delta:new int[]{-1,1}){
                 int target=i+delta;
                 boolean active=target>=0&&target<order.size();
-                DashboardArt.Glyph button=new DashboardArt.Glyph(this,Icon.NEXT,active?accent:muted);
+                DashboardArt.Glyph button=new DashboardArt.Glyph(this,Icon.NEXT,active?ink:muted);
                 button.setRotation(delta<0?-90:90);
-                button.setPadding(dp(12),dp(12),dp(12),dp(12));button.setBackground(ripple(active?tint:0,24));
+                button.setPadding(dp(14),dp(14),dp(14),dp(14));
+                button.setBackground(ripple(0,24));
                 button.setContentDescription((delta<0?t("上移 ","Move up "):t("下移 ","Move down "))+name);
-                if(active)button.setOnClickListener(v->{Collections.swap(order,pos,target);fillOrder(list,order);});
-                else {button.setAlpha(.28f);button.setEnabled(false);}
-                LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(dp(43),dp(43));size.leftMargin=dp(5);
-                line.addView(button,size);
+                if(active){
+                    button.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                    button.setOnClickListener(v->{Collections.swap(order,pos,target);fillOrder(list,order);});
+                }else {button.setAlpha(.30f);button.setEnabled(false);}
+                line.addView(button,dp(48),dp(48));
             }
             list.addView(line);
         }
@@ -845,7 +864,7 @@ public final class MainActivity extends Activity {
         track.setColor(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
                 new int[]{accent,dark?0xFF555D66:0xFFC8CED4}));
         toggle.setTrackDrawable(track);
-        toggle.setThumbDrawable(new DashboardArt.SwitchThumb(dp(27)));
+        toggle.setThumbDrawable(new DashboardArt.SwitchThumb(dp(27),dark));
         toggle.setChecked(enabled);
         return toggle;
     }
@@ -943,10 +962,16 @@ public final class MainActivity extends Activity {
         dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(muted);
         if (old!=null) dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(dark?0xFFFF948D:0xFFBE413F);
     }
-    void styleDialog(AlertDialog dlg) {
-        for(int button:new int[]{-1,-2,-3})if(dlg.getButton(button)!=null)dlg.getButton(button).setTextColor(accent);
+    void styleDialog(AlertDialog dlg) { styleDialog(dlg,352); }
+    private void styleDialog(AlertDialog dlg,int widthDp) {
+        for(int button:new int[]{-1,-2,-3})if(dlg.getButton(button)!=null)dlg.getButton(button).setTextColor(tab==SETTINGS?(button==AlertDialog.BUTTON_POSITIVE?ink:muted):accent);
         if (dlg.getWindow()!=null) {
-            dlg.getWindow().setBackgroundDrawable(shape(paper,26)); dlg.getWindow().setDimAmount(.32f);
+            dlg.getWindow().setBackgroundDrawable(shape(paper,24)); dlg.getWindow().setDimAmount(.30f);
+            int available=getWindow().getDecorView().getWidth();
+            if(available<=0)available=getResources().getDisplayMetrics().widthPixels;
+            int margin=dp(available<dp(350)?14:22);
+            float scale=Math.max(1f,Math.min(1.35f,getResources().getConfiguration().fontScale));
+            dlg.getWindow().setLayout(Math.min(dp(widthDp*scale),Math.max(1,available-2*margin)),-2);
         }
     }
     void styleSearch(EditText search) {
@@ -979,64 +1004,220 @@ public final class MainActivity extends Activity {
         try { launcherIcon.refresh(colorKey,RuleBook.english); }
         catch(RuntimeException unavailable){toast(t("无法修改图标","Cannot update launcher icon"));}
     }
+    private CopySurface surface;
+    private IslandAccess access;
+    private AlertDialog accessDialog;
+    private LinearLayout accessRows;
+    private int accessRequest;
+    private boolean offerAccess;
+
     private void askNotifications(){
-        if(!isXiaomi() || Build.VERSION.SDK_INT<33 || isFinishing()||isDestroyed() || prefs.getBoolean("askedIsland",false))return;
-        prefs.edit().putBoolean("askedIsland",true).apply();
-        if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},150);
-    }
-    private boolean isXiaomi(){
-        return miuiBubble || "xiaomi".equalsIgnoreCase(Build.MANUFACTURER) || "redmi".equalsIgnoreCase(Build.BRAND);
+        if(!resumed || isFinishing() || isDestroyed())return;
+        int ticket=++accessRequest;
+        int style=RouteOptions.popup.style;
+        if(style==RouteOptions.ICON)return;
+        if(Build.VERSION.SDK_INT>=33 && !prefs.getBoolean("askedIsland",false)){
+            prefs.edit().putBoolean("askedIsland",true).apply();
+            if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},150);
+                return;
+            }
+        }
+        IslandAccess.check(this,style,result->{
+            if(ticket!=accessRequest || !resumed || isFinishing() || isDestroyed() || style!=RouteOptions.popup.style)return;
+            access=result;
+            if(RouteOptions.island(style)){
+                Boolean supported=result.notifications && result.channelOpen?result.focus:Boolean.FALSE;
+                if(supported!=null && prefs.getBoolean("nativeIsland",false)!=supported){
+                    prefs.edit().putBoolean("nativeIsland",supported).apply();
+                    RuleBook.publish(this,RuleBook.bridge(this),rules);
+                }
+            }
+            if(tab==SETTINGS && !labOpen && contributor==null)rebuild();
+            boolean first=!prefs.getBoolean("offeredIslandSetup",false);
+            boolean prompt=first || offerAccess;
+            offerAccess=false;
+            if(first)prefs.edit().putBoolean("offeredIslandSetup",true).apply();
+            if(accessDialog!=null)renderAccess();
+            else if(prompt && (!result.ready() || (result.startup!=null && result.autostart==null
+                    && !prefs.getBoolean("backgroundOffered",false))))islandSetup();
+        });
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
-        if(code==150)IslandReceiver.probe(this);
+        if(code==150 && resumed)root.post(this::askNotifications);
+    }
+    private void permissionPage(Intent page){
+        try{startActivity(page);}
+        catch(RuntimeException e){
+            try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+            catch(RuntimeException missing){toast(t("请在系统设置中找到链选","Find LinkChoice in system settings"));}
+        }
     }
     private void notifications(){
-        try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}
-        catch(RuntimeException e){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+        Intent page=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
+        if(access!=null && access.notifications && !access.channelOpen){
+            page.setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID,IslandReceiver.channel(access.style));
+        }
+        permissionPage(page);
+    }
+    private String accessTitle(){
+        if(RouteOptions.island(RouteOptions.popup.style))return t("原生岛权限","Native island permissions");
+        return t("复制通知权限","Copy notification access");
+    }
+    private String accessSummary(){
+        if(access==null)return t("查看系统设置","View system settings");
+        if(!access.notifications || !access.channelOpen)return t("请开启复制通知","Allow copy notifications");
+        if(access.style==RouteOptions.LIVE && !Boolean.TRUE.equals(access.focus))
+            return t("当前使用普通通知","Using standard notifications");
+        if(Boolean.FALSE.equals(access.focus))return t("请开启焦点通知","Allow focus notifications");
+        if(Boolean.FALSE.equals(access.autostart))return t("请开启后台自启动","Allow background autostart");
+        if(access.startup!=null && access.autostart==null)return t("通知与后台运行设置","Notifications and background access");
+        if(access.focus==null)return t("请在系统设置中确认","Check in system settings");
+        return Boolean.TRUE.equals(access.autostart)?t("通知和后台自启动已开启","Notifications and autostart enabled"):
+                t("通知已开启","Notifications enabled");
+    }
+    private void islandSetup(){
+        if(isFinishing() || isDestroyed() || accessDialog!=null || RouteOptions.popup.style==RouteOptions.ICON)return;
+        prefs.edit().putBoolean("offeredIslandSetup",true).apply();
+        accessRows=col();accessRows.setPadding(dp(20),dp(8),dp(20),dp(4));
+        ScrollView view=new ScrollView(this);view.addView(accessRows);
+        accessDialog=new AlertDialog.Builder(this).setTitle(accessTitle())
+                .setView(view).setPositiveButton(t("完成","Done"),null).create();
+        accessDialog.setOnDismissListener(dialog->{accessDialog=null;accessRows=null;});
+        accessDialog.show();styleDialog(accessDialog);renderAccess();
+    }
+    private void renderAccess(){
+        accessRows.removeAllViews();
+        boolean island=RouteOptions.island(RouteOptions.popup.style);
+        add(accessRows,text(t("通知只显示目标应用。去向图标无需通知权限。",
+                "Only the app name is shown, never the copied text. Target icons do not need notification access."),14,muted,false),4);
+        if(rules!=null && rules.isEmpty())add(accessRows,text(t("请先在首页同步云端规则或新建复制规则。",
+                "Sync cloud rules or add a copy rule on Home."),14,muted,false),8);
+        String on=t("已开启","Enabled"), check=t("前往系统设置确认","Check in system settings");
+        String notice=access==null?check:!access.notifications?t("前往开启通知","Allow notifications"):
+                !access.channelOpen?t("开启通知类别","Enable notification channel"):
+                !island?on:access.focus==null?check:access.focus?on:t("前往开启焦点通知","Allow focus notifications");
+        titleRow(accessRows,Icon.BELL,island?t("通知与焦点通知","Notifications & focus"):t("复制通知","Copy notifications"),notice,this::notifications);
+        if(RouteOptions.popup.style==RouteOptions.LIVE){
+            insetDivider(accessRows,51);
+            titleRow(accessRows,Icon.COPY,t("实时通知","Live updates"),
+                    access!=null && Boolean.TRUE.equals(access.focus)?on:t("未开启时使用普通通知","Standard notifications when off"),
+                    ()->permissionPage(CopySurface.promotionSettings(this)));
+        }
+        StartupPage page=access==null?null:access.startup;
+        if(page==null && access!=null && !StartupPage.candidates(Build.BRAND,Build.MANUFACTURER).isEmpty()){
+            insetDivider(accessRows,51);
+            titleRow(accessRows,Icon.POWER,t("应用详情","App info"),
+                    t("系统未提供自启动直达入口","No direct autostart shortcut"),
+                    ()->permissionPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
+        }
+        if(page!=null){
+            prefs.edit().putBoolean("backgroundOffered",true).apply();
+            insetDivider(accessRows,51);
+            String start=access.autostart==null?t("在系统中查看链选的设置","Check LinkChoice in system settings"):
+                    access.autostart?on:t("在列表中开启「链选」","Enable LinkChoice in the list");
+            titleRow(accessRows,Icon.POWER,page.battery?t("后台运行","Background access"):t("后台自启动","Background autostart"),start,
+                    ()->permissionPage(page.intent));
+        }
+        accessDialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(access!=null && access.ready()?t("完成","Done"):t("稍后设置","Later"));
     }
     private void chooseColor(){
-        LinearLayout choices=col();choices.setPadding(dp(20),dp(8),dp(20),dp(10));
+        String[] names=Palette.names();
+        int[] selected={colorKey};
+        LinearLayout choices=col();
+        choices.setPadding(dp(17),dp(14),dp(17),dp(5));
         ScrollView window=new ScrollView(this);window.addView(choices);
         AlertDialog dlg=new AlertDialog.Builder(this).setTitle(t("主题色","Accent color")).setView(window)
-                .setNegativeButton(t("取消","Cancel"),null).create();
-        String[] names=Palette.names();
+                .setNegativeButton(t("取消","Cancel"),null)
+                .setPositiveButton(t("应用","Apply"),(d,w)->{
+                    if(selected[0]==colorKey)return;
+                    prefs.edit().putInt("colorKey",selected[0]).apply();recreate();
+                }).create();
+
+        // Preview the same gradient and launcher artwork without switching aliases.
+        LinearLayout preview=row();preview.setPadding(dp(16),dp(14),dp(16),dp(14));
+        ImageView mark=new ImageView(this);
+        if(Build.VERSION.SDK_INT>=29)mark.setForceDarkAllowed(false);
+        preview.addView(mark,dp(46),dp(46));
+        LinearLayout caption=col();caption.setPadding(dp(12),0,0,0);
+        TextView chosen=text("",18,0xffffffff,true);
+        chosen.setShadowLayer(dp(2),0,dp(1),0x36000000);
+        caption.addView(chosen);
+        TextView subtitle=text(t("桌面图标预览","Launcher preview"),12,0xffffffff,false);
+        subtitle.setShadowLayer(dp(2),0,dp(1),0x51000000);
+        add(caption,subtitle,2);
+        weight(preview,caption);add(choices,preview,0);
+        LinearLayout[] cells=new LinearLayout[names.length];
+        TextView[] swatches=new TextView[names.length];
+        Configuration config=getResources().getConfiguration();
+        int columns=config.fontScale>1.25f || (RuleBook.english && config.screenWidthDp/config.fontScale<350)?2:
+                RuleBook.english || config.screenWidthDp<350?3:4;
+        Runnable paint=()->{
+            int key=selected[0],color=(dark?Palette.NIGHT:Palette.DAY)[key];
+            GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.BL_TR,Palette.hero(key,dark));
+            bg.setCornerRadius(dp(20));preview.setBackground(bg);
+            chosen.setText(names[key]);
+            mark.setImageResource(getResources().getIdentifier(Palette.icon(key),"mipmap",getPackageName()));
+            for(int n=0;n<names.length;n++){
+                boolean on=n==key;
+                cells[n].setSelected(on);
+                cells[n].setBackground(ripple(on?Palette.tile(paper,color,dark):0,16));
+                swatches[n].setText(on?"✓":"");
+            }
+        };
+        LinearLayout line=null;
         for(int i=0;i<names.length;i++){
+            if(i%columns==0){line=row();add(choices,line,i==0?12:4);}
             int index=i;
-            LinearLayout item=row();item.setMinimumHeight(dp(52));item.setPadding(dp(12),0,dp(12),0);
-            item.setBackground(ripple(i==colorKey?tint:0,16));
-            View swatch=new View(this);swatch.setBackground(shape((dark?Palette.NIGHT:Palette.DAY)[i],15));
-            item.addView(swatch,dp(27),dp(27));
-            TextView title=text(names[i],16,ink,true);title.setPadding(dp(16),0,0,0);weight(item,title);
-            if(i==colorKey)item.addView(text("✓",19,accent,true));
-            item.setOnClickListener(v->{
-                dlg.dismiss();
-                if(index==colorKey)return;
-                prefs.edit().putInt("colorKey",index).apply();recreate();
-            });
-            add(choices,item,2);
+            LinearLayout cell=col();cells[i]=cell;
+            cell.setGravity(Gravity.CENTER);cell.setPadding(0,dp(8),0,dp(7));
+            cell.setContentDescription(names[i]);
+            TextView swatch=text("",18,0xffffffff,true);
+            swatch.setShadowLayer(dp(2),0,1,0x70000000);swatch.setGravity(Gravity.CENTER);
+            GradientDrawable sample=new GradientDrawable(GradientDrawable.Orientation.BL_TR,Palette.sample(i));
+            sample.setShape(GradientDrawable.OVAL);
+            swatch.setBackground(sample);swatches[i]=swatch;
+            cell.addView(swatch,dp(35),dp(35));
+            TextView label=text(names[i],13,ink,true);label.setGravity(Gravity.CENTER);
+            add(cell,label,4);
+            cell.setOnClickListener(v->{selected[0]=index;paint.run();});
+            weight(line,cell);
         }
-        dlg.show();styleDialog(dlg);
+        dlg.show();styleDialog(dlg);paint.run();
     }
     private String popupName(int style){
-        return style==0?t("去向图标","Target icon"):style==1?t("超级岛 · 小岛","Island · Compact"):t("超级岛 · 大岛","Island · Expanded");
+        if(style==RouteOptions.NOTIFICATION)return t("普通通知","Standard notification");
+        if(style==RouteOptions.LIVE)return access!=null && !Boolean.TRUE.equals(access.focus)
+                ?t("普通通知","Standard notification"):t("实时通知","Live update");
+        return style==RouteOptions.ICON?t("去向图标","Target icon"):t("原生岛","Native island");
     }
     private int launcherResource(){
-        String[] icons={"ic_launcher","ic_launcher_blue","ic_launcher_violet","ic_launcher_rose",
-                "ic_launcher_amber","ic_launcher_teal","ic_launcher_indigo","ic_launcher_graphite"};
-        return getResources().getIdentifier(icons[colorKey],"mipmap",getPackageName());
+        return getResources().getIdentifier(Palette.icon(colorKey),"mipmap",getPackageName());
+    }
+    private void selectSegment(TextView button,boolean active){
+        button.setSelected(active);
+        button.setTextColor(active?ink:muted);
+        int fill=active?Palette.mix(paper,accent,dark?.20f:.13f):0;
+        button.setBackground(ripple(fill,20));
     }
     private IconPreview iconPreview;
     private void popupSettings(){
         RouteOptions.Popup p=RouteOptions.popup;
         int[] v={p.style,p.size,p.seconds,p.x,p.y,p.custom?1:0};
-        LinearLayout form=col();form.setPadding(dp(21),dp(10),dp(21),dp(10));
+        LinearLayout form=col();form.setPadding(dp(18),dp(14),dp(18),dp(4));
         ScrollView box=new ScrollView(this);box.addView(form);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(t("弹出方式选择","Copy popup")).setView(box)
                 .setNegativeButton(t("取消","Cancel"),null)
-                .setNeutralButton(t("恢复默认","Reset"),(d,w)->savePopup(RouteOptions.STANDARD))
-                .setPositiveButton(t("保存","Save"),(d,w)->savePopup(IconPreview.encode(v))).create();
+                .setNeutralButton(t("恢复默认","Reset"),(d,w)->savePopup(new RouteOptions.Popup(RouteOptions.STANDARD).withStyle(surface.initial())))
+                .setPositiveButton(t("保存","Save"),(d,w)->{
+                    if(v[0]!=RouteOptions.ICON || v[5]==0){
+                        // A mode change in landscape should not overwrite hidden custom offsets.
+                        v[3]=p.x;v[4]=p.y;
+                    }
+                    savePopup(IconPreview.encode(v));
+                }).create();
         IconPreview preview=new IconPreview(this,dialog,launcherResource(),v);
         iconPreview=preview;
         dialog.setOnDismissListener(d->{preview.hide();if(iconPreview==preview)iconPreview=null;});
@@ -1044,70 +1225,143 @@ public final class MainActivity extends Activity {
         modes.setPadding(dp(3),dp(3),dp(3),dp(3));modes.setBackground(shape(canvas,22));
         LinearLayout positions=row();add(form,positions,10);
         LinearLayout offsets=col();
-        LinearLayout sizes=row();add(form,sizes,10);
         TextView hint=text("",13,muted,false);add(form,hint,12);
         LinearLayout iconOptions=col();
-        TextView[] buttons=new TextView[6];
-        for(int i=0;i<6;i++){
-            buttons[i]=text(new String[]{t("去向图标","Target icon"),t("超级岛","Island"),t("小岛","Compact"),t("大岛","Expanded"),t("默认","Default"),t("自定义","Custom")}[i],15,ink,true);
-            buttons[i].setGravity(Gravity.CENTER);buttons[i].setMinHeight(dp(41));
-            weight(i<2?modes:i<4?sizes:positions,buttons[i]);
+        boolean nativeMode=surface!=CopySurface.STANDARD_ONLY;
+        int[] modesOffered=nativeMode?new int[]{RouteOptions.ICON,surface.preferred(),RouteOptions.NOTIFICATION}
+                :new int[]{RouteOptions.ICON,RouteOptions.NOTIFICATION};
+        TextView[] choices=new TextView[modesOffered.length];
+        for(int i=0;i<choices.length;i++){
+            int mode=modesOffered[i];
+            String label=mode==RouteOptions.NATIVE_ISLAND?t("原生岛","Native island"):mode==RouteOptions.LIVE?t("实时通知","Live"):
+                    mode==RouteOptions.NOTIFICATION?t("普通通知","Notification"):t("去向图标","Target icon");
+            TextView button=text(label,14,ink,true);
+            button.setMinHeight(dp(42));button.setGravity(Gravity.CENTER);
+            weight(modes,button);choices[i]=button;
         }
+        TextView[] buttons={text(t("默认","Default"),14,ink,true),text(t("自定义","Custom"),14,ink,true)};
+        positions.setPadding(dp(3),dp(3),dp(3),dp(3));positions.setBackground(shape(canvas,22));
+        for(TextView button:buttons){
+            button.setGravity(Gravity.CENTER);button.setMinHeight(dp(40));
+            weight(positions,button);
+        }
+        TextView pairing=text(t("与小米复制建议同时出现时，跟随系统收起。","When paired with Xiaomi suggestions, both close with the system."),12,muted,false);
         Runnable update=()->{
-            boolean island=v[0]!=0;
-            sizes.setVisibility(island?View.VISIBLE:View.GONE);
-            positions.setVisibility(island?View.GONE:View.VISIBLE);
-            offsets.setVisibility(v[5]==1?View.VISIBLE:View.GONE);
-            iconOptions.setVisibility(island?View.GONE:View.VISIBLE);
-            for(int i=0;i<6;i++){
-                boolean active=i==0?!island:i==1?island:i<4?v[0]==i-1:v[5]==i-4;
-                buttons[i].setBackground(ripple(active?tint:0,20));buttons[i].setTextColor(active?accent:muted);
-            }
-            if(island)hint.setText(RouteOptions.nativeIsland
-                    ?t("轻点小岛展开，点大岛打开应用。在支持的机型上，下拉大岛可用小窗打开。","Tap the small island to expand it. Tap the large island to open the app, or swipe down for a floating window on supported devices.")
-                    :t("轻点小岛展开，下拉大岛可开小窗（需系统支持）。当前焦点通知不可用，将显示去向图标。","Tap to expand the small island or swipe down on the large one for a floating window where supported. Focus notifications are unavailable, so the target icon will appear."));
+            boolean island=RouteOptions.island(v[0]),icon=v[0]==RouteOptions.ICON;
+            pairing.setVisibility(miuiBubble && (icon || island)?View.VISIBLE:View.GONE);
+            positions.setVisibility(icon?View.VISIBLE:View.GONE);
+            offsets.setVisibility(icon && v[5]==1?View.VISIBLE:View.GONE);
+            iconOptions.setVisibility(icon?View.VISIBLE:View.GONE);
+            for(int i=0;i<choices.length;i++)selectSegment(choices[i],modesOffered[i]==v[0]);
+            for(int i=0;i<buttons.length;i++)selectSegment(buttons[i],v[5]==i);
+            if(island)hint.setText(t("轻点打开应用，部分机型可下拉打开小窗。",
+                    "Tap the native island to open the app. Swipe down for a floating window on supported devices."));
+            else if(v[0]==RouteOptions.LIVE)hint.setText(t("复制后限时确认跳转，系统决定是否在状态栏显示倒计时。未获实时通知权限时使用普通通知。",
+                    "Confirm before the countdown ends. Android controls the status chip. Standard notifications are used when live updates are off."));
+            else if(!icon)hint.setText(t("轻点通知打开目标应用，到时自动收起。",
+                    "Tap the notification to open the target app. Copied text stays private. The notification expires automatically."));
             else hint.setText(v[5]==1?t("以屏幕中心为原点，向右、向下为正。","Offsets from screen center. Positive values move right and down."):
                     t("图标显示在前置摄像头下方。未识别到前摄位置时，显示在顶部居中。","Below the front camera, or at the top center if its position is unknown."));
         };
-        for(int i=0;i<6;i++){int n=i;buttons[i].setOnClickListener(b->{
-            if(n>=4)v[5]=n-4;else v[0]=n==0?0:n==1?Math.max(1,v[0]):n-1;
+        for(int i=0;i<choices.length;i++){
+            int mode=modesOffered[i];
+            choices[i].setOnClickListener(b->{
+                v[0]=mode;
+                update.run();
+                if(v[0]==RouteOptions.ICON)preview.show();else preview.hide();
+            });
+        }
+        for(int i=0;i<buttons.length;i++){int n=i;buttons[i].setOnClickListener(b->{
+            v[5]=n;
             update.run();
-            if(v[0]==0)preview.show();else preview.hide();
+            if(v[0]==RouteOptions.ICON)preview.show();
         });}
         add(form,iconOptions,0);
-        slider(iconOptions,t("图标大小","Icon size"),v,1,28,80,2," dp",preview);
+        PopupSlider size=new PopupSlider(iconOptions,t("图标大小","Icon size"),v,1,preview);
+        size.range(28,80);
         add(iconOptions,offsets,0);
-        slider(offsets,t("横向偏移 X","Horizontal offset X"),v,3,-240,240,2," dp",preview);
-        slider(offsets,t("纵向偏移 Y","Vertical offset Y"),v,4,-480,480,4," dp",preview);
-        slider(form,t("消失时间","Duration"),v,2,2,15,1,t(" 秒"," s"),preview);
-        if(miuiBubble)add(form,text(t("与小米复制建议同时出现时，跟随系统收起。","When paired with Xiaomi suggestions, both close with the system."),12,muted,false),8);
+        PopupSlider horizontal=new PopupSlider(offsets,t("横向偏移 X","Horizontal offset X"),v,3,preview);
+        PopupSlider vertical=new PopupSlider(offsets,t("纵向偏移 Y","Vertical offset Y"),v,4,preview);
+        size.onResize=()->{
+            CopyJump.IconArea area=CopyJump.iconArea(getWindow().getDecorView(),v[1]);
+            if(area==null)return;
+            horizontal.range(area.minX(),area.maxX());
+            vertical.range(area.minY(),area.maxY());
+        };
+        size.onResize.run();
+        new PopupSlider(form,t("消失时间","Duration"),v,2,preview).range(2,15);
+        if(miuiBubble)add(form,pairing,8);
         update.run();
-        dialog.show();styleDialog(dialog);
+        dialog.show();styleDialog(dialog,332);
     }
-    private void slider(LinearLayout parent,String label,int[] values,int key,int min,int max,int step,String unit,IconPreview preview){
-        LinearLayout header=row();weight(header,text(label,14,ink,true));
-        TextView value=text(values[key]+unit,14,accent,true);header.addView(value);add(parent,header,13);
-        SeekBar slider=new SeekBar(this);slider.setMax((max-min)/step);slider.setProgress((values[key]-min)/step);
-        slider.setProgressTintList(ColorStateList.valueOf(accent));slider.setThumbTintList(ColorStateList.valueOf(accent));
-        slider.setContentDescription(label);slider.setMinimumHeight(dp(35));
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            private boolean dragging;
-            public void onProgressChanged(SeekBar bar,int i,boolean user){
-                values[key]=min+i*step;value.setText(values[key]+unit);
-                if(!user)return;
-                if(key==2)preview.reschedule();
-                else if(key==1 || !dragging)preview.show();
+    private final class PopupSlider implements SeekBar.OnSeekBarChangeListener {
+        final int key;
+        final int[] values;
+        final TextView value;
+        final SeekBar bar;
+        final IconPreview preview;
+        final String unit;
+        Runnable onResize;
+        boolean initialized;
+        PopupSlider(LinearLayout parent,String label,int[] values,int key,IconPreview preview){
+            this.values=values;this.key=key;this.preview=preview;
+            unit=key==2?t(" 秒"," s"):" dp";
+            LinearLayout header=row();weight(header,text(label,14,ink,true));
+            value=text("",14,ink,true);header.addView(value);add(parent,header,12);
+            bar=new SeekBar(MainActivity.this);
+            bar.setProgressTintList(ColorStateList.valueOf(accent));bar.setThumbTintList(ColorStateList.valueOf(accent));
+            bar.setContentDescription(label);bar.setMinimumHeight(dp(36));
+            bar.setOnSeekBarChangeListener(this);
+            add(parent,bar,0);
+            if(key==3 || key==4){
+                LinearLayout stops=row();add(parent,stops,0);
+                stop(stops,key==3?t("左侧","Left"):t("顶部","Top"),-1);
+                stop(stops,t("居中","Center"),0);
+                stop(stops,key==3?t("右侧","Right"):t("底部","Bottom"),1);
             }
-            public void onStartTrackingTouch(SeekBar bar){dragging=true;}
-            public void onStopTrackingTouch(SeekBar bar){
-                dragging=false;
-                if(key!=2)preview.show();
+        }
+        private void stop(LinearLayout stops,String label,int side){
+            TextView button=text(label,12,muted,false);
+            button.setGravity(Gravity.CENTER);button.setMinHeight(dp(32));
+            button.setContentDescription(bar.getContentDescription()+" · "+label);
+            button.setBackground(ripple(0,16));
+            button.setOnClickListener(v->{
+                bar.setProgress(side<0?bar.getMin():side>0?bar.getMax():0);
+                preview.show();
+            });
+            weight(stops,button);
+        }
+        void range(int low,int high){
+            int current=values[key];
+            // Keep an icon pinned to the chosen edge when its size changes.
+            if(initialized && current!=0){
+                if(current==bar.getMin())current=low;
+                else if(current==bar.getMax())current=high;
             }
-        });
-        add(parent,slider,2);
+            bar.setMax(high);bar.setMin(low);
+            bar.setProgress(Math.min(high,Math.max(low,current)));
+            update(bar.getProgress());
+            initialized=true;
+        }
+        private void update(int progress){
+            values[key]=progress;
+            value.setText(progress+unit);
+        }
+        public void onProgressChanged(SeekBar bar,int progress,boolean user){
+            update(progress);
+            if(!user)return;
+            if(onResize!=null)onResize.run();
+            if(key==2)preview.reschedule();else preview.show();
+        }
+        public void onStartTrackingTouch(SeekBar bar){}
+        public void onStopTrackingTouch(SeekBar bar){if(key!=2)preview.show();}
     }
     private void savePopup(String value){
+        accessRequest++;
+        access=null;
         prefs.edit().putString(RouteOptions.POPUP,value).apply();reload();rebuild();
+        offerAccess=RouteOptions.popup.style!=RouteOptions.ICON;
+        if(offerAccess)root.post(this::askNotifications);
     }
     private android.app.Dialog supportDialog;
     private SupportCode selectedCode;
@@ -1191,7 +1445,7 @@ public final class MainActivity extends Activity {
                 TextView item=methods[entry.ordinal()];
                 boolean selected=entry==code;
                 item.setSelected(selected);
-                item.setTextColor(selected?accent:muted);
+                item.setTextColor(selected?ink:muted);
                 item.setBackground(ripple(selected?paper:0,19));
                 android.text.SpannableString label=new android.text.SpannableString("●  "+entry.label());
                 label.setSpan(new android.text.style.ForegroundColorSpan(entry==SupportCode.WECHAT?0xff08b968:0xff1978ff),0,1,0);
@@ -1269,6 +1523,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy(){
+        if(accessDialog!=null)accessDialog.dismiss();
         if(supportDialog!=null)supportDialog.dismiss();
         super.onDestroy();
     }
@@ -1297,9 +1552,18 @@ public final class MainActivity extends Activity {
         contributor.bind(name,avatar);
     }
 
+    private LinearLayout settingsGroup(String label){
+        TextView heading=text(label,14,ink,true);
+        heading.setPadding(dp(9),0,dp(4),0);
+        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
+        add(page,heading,compact?12:17);
+        LinearLayout group=card();
+        add(page,group,8);
+        return group;
+    }
     private void settingsPage(){
         String[] themes={t("跟随系统","System"),t("浅色","Light"),t("深色","Dark")};
-        LinearLayout display=card();add(page,display,16);
+        LinearLayout display=settingsGroup(t("外观与语言","Appearance & language"));
         titleRow(display,Icon.GLOBE,t("语言","Language"),RuleBook.english?"English":"简体中文",()->
                 choose(t("语言","Language"),new String[]{"简体中文","English"},RuleBook.english?1:0,i->{
                     if((i==1)==RuleBook.english)return;
@@ -1309,7 +1573,7 @@ public final class MainActivity extends Activity {
         titleRow(display,Icon.MOON,t("主题","Theme"),themes[theme],()->
                 choose(t("主题","Theme"),themes,theme,i->{prefs.edit().putInt("theme",i).apply();recreate();}));
         insetDivider(display,51);
-        titleRow(display,Icon.SHIELD,t("主题色","Accent color"),Palette.names()[colorKey],this::chooseColor);
+        titleRow(display,Icon.PALETTE,t("主题色","Accent color"),Palette.names()[colorKey],this::chooseColor);
         insetDivider(display,51);
         toggleRow(display,Icon.DOCK,t("悬浮底栏","Floating navigation"),t("关闭后固定在屏幕底部","Turn off for a fixed tab bar"),floating,
                 on->{prefs.edit().putBoolean("floating",on).apply();recreate();});
@@ -1323,45 +1587,46 @@ public final class MainActivity extends Activity {
                 dialog.setOnDismissListener(d->rebuild());dialog.show();styleDialog(dialog);
             }else{setHidden(false);rebuild();}
         });
-        LinearLayout tools=display;
+        LinearLayout tools=settingsGroup(t("点击与复制","Tap & copy"));
+        titleRow(tools,Icon.RULES,t("弹出项排列顺序","Menu order"),t("调整链接菜单中各选项的位置","Reorder the link menu"),this::orderDialog);
         insetDivider(tools,51);
         titleRow(tools,Icon.COPY,t("弹出方式选择","Copy popup"),popupName(RouteOptions.popup.style),this::popupSettings);
-        insetDivider(tools,51);
-        if(isXiaomi()){
-            titleRow(tools,Icon.POWER,t("超级岛通知","Island notifications"),getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()?t("管理通知与焦点通知","Manage system notification access"):t("前往开启通知","Allow notifications"),this::notifications);
+        if(RouteOptions.popup.style!=RouteOptions.ICON){
             insetDivider(tools,51);
+            titleRow(tools,Icon.BELL,accessTitle(),accessSummary(),this::islandSetup);
         }
+        LinearLayout rulesGroup=settingsGroup(t("规则与测试","Rules & testing"));
         boolean mirror=prefs.getBoolean("mirror",false);
         String[] names={"GitHub",t("国内加速源","China mirror")};
-        titleRow(tools,Icon.CLOUD,t("云端规则源","Cloud rule source"),names[mirror?1:0]+(mirror?" · gh-proxy.com":""),()->
+        titleRow(rulesGroup,Icon.CLOUD,t("云端规则源","Cloud rule source"),names[mirror?1:0]+(mirror?" · gh-proxy.com":""),()->
                 choose(t("云端规则源","Cloud rule source"),new String[]{"GitHub",names[1]+" · gh-proxy.com"},mirror?1:0,i->{
                     prefs.edit().putBoolean("mirror",i==1).apply();rebuild();
                 }));
-        insetDivider(tools,51);
-        titleRow(tools,Icon.RULES,t("弹出项排列顺序","Menu order"),t("调整链接菜单中各选项的位置","Reorder the link menu"),this::orderDialog);
-        insetDivider(tools,51);
-        titleRow(tools,Icon.LAB,t("链接试验台","Link tester"),t("预览当前规则和菜单","Preview matching rules and menus"),()->{labOpen=true;scrollY[SETTINGS]=0;render();});
-        insetDivider(tools,51);
-        titleRow(tools,Icon.REFRESH,t("检查更新","Check for updates"),t("当前版本 ","Current version ")+"v"+version,this::checkUpdate);
-        insetDivider(tools,51);
-        titleRow(tools,Icon.FEEDBACK,t("反馈建议","Send feedback"),t("酷安 · GitHub","Coolapk · GitHub"),()->
+        insetDivider(rulesGroup,51);
+        titleRow(rulesGroup,Icon.LAB,t("链接试验台","Link tester"),t("预览当前规则和菜单","Preview matching rules and menus"),()->{
+            settingsScroll=scroll.getScrollY();labOpen=true;scrollY[SETTINGS]=0;render();
+        });
+        LinearLayout about=settingsGroup(t("关于与支持","About & support"));
+        titleRow(about,Icon.REFRESH,t("检查更新","Check for updates"),t("当前版本 ","Current version ")+"v"+version,this::checkUpdate);
+        insetDivider(about,51);
+        titleRow(about,Icon.FEEDBACK,t("反馈建议","Send feedback"),t("酷安 · GitHub","Coolapk · GitHub"),()->
                 styleDialog(new AlertDialog.Builder(this).setTitle(t("反馈建议","Send feedback"))
                 .setItems(new String[]{t("酷安","Coolapk"),"GitHub"},(d,w)->browse(w==0?"https://www.coolapk.com/u/3766788":CloudRules.HOME+"/issues"))
-                .setNegativeButton(t("取消","Cancel"),null).show()));
-        insetDivider(tools,51);
-        titleRow(tools,Icon.PEOPLE,t("贡献者","Contributors"),t("感谢参与 LinkChoice 开发的朋友","People who helped build LinkChoice"),()->{
+                .setNegativeButton(t("取消","Cancel"),null).show(),304));
+        insetDivider(about,51);
+        titleRow(about,Icon.PEOPLE,t("贡献者","Contributors"),t("感谢参与 LinkChoice 开发的朋友","People who helped build LinkChoice"),()->{
             settingsScroll=scroll.getScrollY();scrollY[SETTINGS]=0;contributor=new Contributor();render();
         });
-        insetDivider(tools,51);
-        titleRow(tools,Icon.HEART,t("支持开发","Support development"),t("微信支付 · 支付宝","WeChat Pay · Alipay"),
+        insetDivider(about,51);
+        titleRow(about,Icon.HEART,t("支持开发","Support development"),t("微信支付 · 支付宝","WeChat Pay · Alipay"),
                 ()->showSupport(SupportCode.WECHAT));
-        insetDivider(tools,51);
-        titleRow(tools,Icon.ARROW,t("项目主页","Project home"),"GitHub · lp9258/LinkChoice",()->browse(CloudRules.HOME));
+        insetDivider(about,51);
+        titleRow(about,Icon.ARROW,t("项目主页","Project home"),"GitHub · lp9258/LinkChoice",()->browse(CloudRules.HOME));
     }
     private void choose(String title,String[] choices,int selected,java.util.function.IntConsumer change){
         styleDialog(new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(choices,selected,(d,i)->{
             d.dismiss();if(i!=selected)change.accept(i);
-        }).setNegativeButton(t("取消","Cancel"),null).show());
+        }).setNegativeButton(t("取消","Cancel"),null).show(),304);
     }
     private void toggleRow(LinearLayout parent,Icon icon,String name,String sub,boolean value,java.util.function.Consumer<Boolean> change){
         Switch control=ruleSwitch(value);control.setContentDescription(name);
@@ -1413,7 +1678,7 @@ public final class MainActivity extends Activity {
         select.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(RuleBook.t("模拟来源","Source")).setSingleChoiceItems(HOSTS,host,(d,i)->{
             host=i; select.setText(HOSTS[i]+"  ▾"); d.dismiss(); if (tested) test();
         }).show());
-        TextView run=text(RuleBook.t("检查匹配","Check rules"),16,dark?0xFF183222:0xFFFFFFFF,true);
+        TextView run=text(RuleBook.t("检查匹配","Check rules"),16,dark?0xFF151925:0xFFFFFFFF,true);
         run.setGravity(Gravity.CENTER); run.setMinHeight(dp(49)); run.setBackground(ripple(accent,25));
         run.setOnClickListener(v->test()); add(panel,run,9);
         result=col(); add(page,result,18);
@@ -1474,11 +1739,19 @@ public final class MainActivity extends Activity {
 
     private void section(String label,String link,Runnable click) {
         LinearLayout header=row(); header.setMinimumHeight(dp(compact?41:48)); header.setPadding(dp(4),0,0,0); add(page,header,compact?3:10);
-        weight(header,text(label,17,ink,true));
-        if (click!=null) { TextView a=action(link); if (compact) a.setMinHeight(dp(41)); a.setOnClickListener(v->click.run()); header.addView(a); }
+        TextView title=text(label,17,ink,true);
+        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+        weight(header,title);
+        if(click!=null){
+            TextView a=action(link);
+            a.setTextColor(ink);
+            if(compact)a.setMinHeight(dp(41));
+            a.setOnClickListener(v->click.run());
+            header.addView(a);
+        }
     }
     private TextView action(String label) {
-        TextView a=text(label,14,accent,true); a.setGravity(Gravity.CENTER); a.setMinHeight(dp(48));
+        TextView a=text(label,14,tab==SETTINGS?ink:accent,true); a.setGravity(Gravity.CENTER); a.setMinHeight(dp(48));
         a.setPadding(dp(6),0,dp(6),0); a.setBackground(ripple(0,12)); return a;
     }
     private void titleRow(LinearLayout parent,Icon glyph,String title,String sub,Runnable click) {
@@ -1529,7 +1802,7 @@ public final class MainActivity extends Activity {
         GradientDrawable g=new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(radius)); return g;
     }
     private RippleDrawable ripple(int color,int radius) {
-        return new RippleDrawable(ColorStateList.valueOf(dark?0x28FFFFFF:0x1819694D),shape(color,radius),shape(-1,radius));
+        return new RippleDrawable(ColorStateList.valueOf((accent&0xffffff)|(dark?0x2a000000:0x18000000)),shape(color,radius),shape(-1,radius));
     }
     private void weight(LinearLayout l,View v) { l.addView(v,new LinearLayout.LayoutParams(0,-2,1)); }
     private void add(LinearLayout l,View v,int margin) {

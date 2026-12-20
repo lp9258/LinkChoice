@@ -17,7 +17,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 
 final class DashboardArt {
-    enum Icon { HOME, RULES, LAB, LINK, ARROW, PLUS, SHIELD, REFRESH, EDIT, SEARCH, NEXT, CLOSE, APPS, SETTINGS, COPY, CLOUD, HEART, POWER, GLOBE, MOON, EYE, DOCK, FEEDBACK, PEOPLE }
+    enum Icon { HOME, RULES, LAB, LINK, ARROW, PLUS, SHIELD, REFRESH, EDIT, SEARCH, NEXT, CLOSE, APPS, SETTINGS, COPY, CLOUD, HEART, POWER, GLOBE, MOON, EYE, DOCK, FEEDBACK, PEOPLE, PALETTE, BELL, WINDOW }
 
     static class Glyph extends View {
         final Icon icon;
@@ -51,6 +51,17 @@ final class DashboardArt {
                 case CLOUD: Path p=new Path();p.moveTo(7,18); p.cubicTo(-2,18,1,8,6,9);
                     p.cubicTo(7,1,18,1,18,9); p.cubicTo(25,10,23,18,17,18);c.drawPath(p,pen);
                     line(c,12,11,12,21);line(c,8,17,12,21,16,17);break;
+                case PALETTE:
+                    Path palette=new Path();
+                    palette.moveTo(12,22);palette.cubicTo(-1,22,-2,2,12,2);
+                    palette.cubicTo(24,2,25,16,17,15);palette.cubicTo(10,14,20,22,12,22);
+                    c.drawPath(palette,pen);
+                    c.drawCircle(7,12,.75f,pen);c.drawCircle(10,7,.75f,pen);c.drawCircle(16,8,.75f,pen);
+                    break;
+                case BELL:
+                    Path bell=new Path();
+                    bell.moveTo(3,17);bell.cubicTo(7,13,2,4,12,3);bell.cubicTo(22,4,17,13,21,17);
+                    bell.close();c.drawPath(bell,pen);c.drawArc(9,17,15,22,25,130,false,pen);break;
                 case PEOPLE:
                     c.drawCircle(9,8,3.6f,pen);
                     c.drawArc(2,14,16,25,180,180,false,pen);
@@ -67,6 +78,8 @@ final class DashboardArt {
                 case GLOBE: c.drawCircle(12,12,9.5f,pen);c.drawOval(8,2.5f,16,21.5f,pen);line(c,3,12,21,12);break;
                 case MOON: Path moon=new Path();moon.moveTo(10,3);moon.cubicTo(0,6,2,22,14,21);
                     moon.quadTo(20,20,21,14);moon.cubicTo(14,17,7,10,10,3);c.drawPath(moon,pen);break;
+                case WINDOW:
+                    c.drawRoundRect(2,4,22,20,4,4,pen);line(c,2,9,22,9);break;
                 case DOCK: c.drawRoundRect(2,6,22,18,6,6,pen);c.drawCircle(8,12,2.6f,pen);line(c,14,12,17,12);break;
                 case EYE: Path eye=new Path();eye.moveTo(2,12);eye.quadTo(12,-2,22,12);eye.quadTo(12,26,2,12);c.drawPath(eye,pen); c.drawCircle(12,12,3,pen);break;
                 case SEARCH: c.drawCircle(10.5f,10.5f,6.8f,pen); line(c,15.5f,15.5f,21,21); break;
@@ -108,8 +121,10 @@ final class DashboardArt {
         private final Path wave=new Path();
         private final LinearGradient glass;
         private final RadialGradient halo;
-        Links(Context c,int key) {
+        private final int shadow;
+        Links(Context c,int key,int heroStart) {
             super(c);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            shadow=(heroStart & 0x00FFFFFF) | 0x45000000;
             int light=Palette.NIGHT[key];
             glass=new LinearGradient(-52,-19,45,23,new int[]{0xFFFFFFFF,light,
                     light & 0x99FFFFFF,Palette.mix(light,0xffffffff,.35f),0xFFFFFFFF},null,Shader.TileMode.CLAMP);
@@ -130,7 +145,7 @@ final class DashboardArt {
             for (int i=0;i<19;i++) {
                 wave.rewind(); wave.moveTo(-260,110+i*3);
                 wave.cubicTo(-110,72+i*4,7,126-i*3,90,-50+i*2);
-                paint.setColor(0x20CDFFEE); paint.setStrokeWidth(.55f); c.drawPath(wave,paint);
+                paint.setColor(0x22FFFFFF); paint.setStrokeWidth(.55f); c.drawPath(wave,paint);
             }
             c.scale(.81f,.81f); c.rotate(-42);
             paint.setStyle(Paint.Style.STROKE);
@@ -139,13 +154,13 @@ final class DashboardArt {
                 c.save();
                 if (i==2) c.clipRect(-16,-22,18,1);
                 int x=i==1?18:-18;
-                paint.setStrokeWidth(10); paint.setColor(0x401B705F);
+                paint.setStrokeWidth(10); paint.setColor(shadow);
                 c.drawRoundRect(x-26,-13,x+26,17,15,15,paint);
                 paint.setStrokeWidth(9); paint.setColor(0xFFFFFFFF); paint.setShader(glass);
                 c.drawRoundRect(x-26,-15,x+26,15,15,15,paint); paint.setShader(null);
                 paint.setStrokeWidth(1); paint.setColor(0xC2FFFFFF);
                 c.drawRoundRect(x-30,-19,x+30,19,19,19,paint);
-                paint.setColor(0x75E5FFF4); c.drawRoundRect(x-22,-11,x+22,11,11,11,paint);
+                paint.setColor(0x75FFFFFF); c.drawRoundRect(x-22,-11,x+22,11,11,11,paint);
                 c.restore();
             }
             c.restore();
@@ -155,7 +170,16 @@ final class DashboardArt {
     static final class SwitchThumb extends android.graphics.drawable.Drawable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int size;
-        SwitchThumb(int size) { this.size=size; paint.setColor(0xFFFFFFFF); }
+        private final boolean dark;
+        SwitchThumb(int size,boolean dark) {this.size=size;this.dark=dark;paint.setColor(0xFFFFFFFF);}
+        @Override public boolean isStateful(){return dark;}
+        @Override protected boolean onStateChange(int[] state){
+            if(!dark)return false;
+            int color=0xFFFFFFFF;
+            for(int attr:state)if(attr==android.R.attr.state_checked)color=0xff151925;
+            if(color==paint.getColor())return false;
+            paint.setColor(color);invalidateSelf();return true;
+        }
         @Override public void draw(Canvas c) {
             android.graphics.Rect r=getBounds();
             c.drawCircle(r.exactCenterX(),r.exactCenterY(),Math.min(r.width(),r.height())*.39f,paint);
@@ -181,6 +205,13 @@ final class DashboardArt {
         private boolean dirty=true;
         private final boolean reduced;
         void sceneChanged() {dirty=true;invalidate();}
+        @Override public void onWindowFocusChanged(boolean focused){
+            super.onWindowFocusChanged(focused);
+            // Redraw the entire lens once when a modal window opens or closes.
+            if(frost!=null){
+                if(focused)sceneChanged();else invalidate();
+            }
+        }
         void setFloating(boolean value) {
             floating=value;
             if (!floating) {
@@ -238,16 +269,22 @@ final class DashboardArt {
                     ?new int[]{0x573F4857,0x30141B25,0x4A27303F}
                     :new int[]{0x65FFFFFF,0x15F6FAFF,0x3DDCEAFF});
             surface.setCornerRadius(radius);
-            int rgb=accent&0xffffff;
+            // The lens is already tinted. Keep enough neutral frost behind the
+            // selected label when high-contrast list content scrolls under it.
+            int base=Palette.mix(dark?0xFF161A22:0xFFFFFFFF,accent,dark?.08f:.06f)&0xFFFFFF;
             selection=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,dark
-                    ?new int[]{0x44FFFFFF,rgb|0x18000000,rgb|0x36000000}
-                    :new int[]{0x6DFFFFFF,rgb|0x04000000,rgb|0x17000000});
+                    ?new int[]{0x68404A59,base|0x76000000,base|0x86000000}
+                    :new int[]{0x8CFFFFFF,base|0x70000000,base|0x90000000});
             selection.setCornerRadius(radius);
             if(Build.VERSION.SDK_INT>=31 && !reduced) {
                 try {frost=new Frost(density,dark,accent);}
                 catch(RuntimeException | LinkageError unsupported){frost=null;}
             }
             if(frost==null)opaqueSurface();
+            // A pressed row behind the dock can invalidate just a sliver of the
+            // window. Keep the two refracting nodes in one complete dock-sized
+            // layer so the ripple's damage rect cannot crop their input.
+            else if(Build.VERSION.SDK_INT>=33)setLayerType(View.LAYER_TYPE_HARDWARE,null);
             rim.setStyle(Paint.Style.STROKE);
         }
         private void opaqueSurface(){
@@ -298,6 +335,7 @@ final class DashboardArt {
      * reuse this blurred strip, even while the selection translates and stretches. */
     @android.annotation.TargetApi(31)
     private static final class Frost {
+        final Paint veil=new Paint();
         final RenderNode strip=new RenderNode("LinkChoice dock backdrop");
         final RenderNode shell=new RenderNode("LinkChoice dock shell");
         final RenderNode tab=new RenderNode("LinkChoice dock selection");
@@ -310,6 +348,7 @@ final class DashboardArt {
 
         Frost(float density,boolean dark,int accent) {
             this.dark=dark;this.accent=accent;
+            veil.setColor(dark?0x8F151A22:0x66FCFDFF);
             scale=Math.min(1f,1.5f/density);
             float blur=4.2f*density*scale;
             strip.setRenderEffect(RenderEffect.createBlurEffect(blur,blur,Shader.TileMode.CLAMP));
@@ -351,8 +390,14 @@ final class DashboardArt {
             int saved=out.save();
             try {
                 out.scale(dock.getWidth()/(float)w,dock.getHeight()/(float)h);
-                out.drawRenderNode(optics?shell:strip);
-                if(!optics)return;
+                if(!optics || !dock.hasWindowFocus()){
+                    // Behind a modal, reuse the blurred strip without resampling a
+                    // clipped backdrop. Keep the same tint, outline and selection.
+                    out.drawRenderNode(strip);
+                    if(optics)out.drawRect(0,0,w,h,veil);
+                    return;
+                }
+                out.drawRenderNode(shell);
                 float center=(left+right)*.5f*scale,top=(h-ph)*.5f;
                 if(center!=lastCenter || !tab.hasDisplayList()){
                     Canvas c=tab.beginRecording();

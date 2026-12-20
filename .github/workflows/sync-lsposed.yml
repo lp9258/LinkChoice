@@ -15,6 +15,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 concurrency:
   group: sync-lsposed
   cancel-in-progress: false
@@ -27,10 +30,11 @@ jobs:
       SOURCE_REPO: lp9258/LinkChoice
       TARGET_REPO: Xposed-Modules-Repo/io.github.lp9258.linkchoice
       EXPECTED_PACKAGE: io.github.lp9258.linkchoice
-      LSPOSED_REPO_TOKEN: ${{ secrets.LSPOSED_REPO_TOKEN }}
 
     steps:
       - name: Check LSPOSED_REPO_TOKEN secret
+        env:
+          LSPOSED_REPO_TOKEN: ${{ secrets.LSPOSED_REPO_TOKEN }}
         run: |
           if [ -z "$LSPOSED_REPO_TOKEN" ]; then
             echo "::error::Missing secret LSPOSED_REPO_TOKEN. Create a Classic PAT with public_repo scope and add it in Settings -> Secrets and variables -> Actions."
@@ -38,11 +42,16 @@ jobs:
           fi
 
       - name: Checkout source repository
+        if: github.event.action != 'edited'
         uses: actions/checkout@v4
         with:
           ref: main
+          persist-credentials: false
 
       - name: Sync README.md, SUMMARY, and assets to LSPosed repo
+        if: github.event.action != 'edited'
+        env:
+          LSPOSED_REPO_TOKEN: ${{ secrets.LSPOSED_REPO_TOKEN }}
         run: |
           git clone "https://x-access-token:${LSPOSED_REPO_TOKEN}@github.com/${TARGET_REPO}.git" /tmp/lsposed-repo
 
@@ -156,11 +165,13 @@ jobs:
           rm -rf /tmp/apk && mkdir -p /tmp/apk
           gh release download "$TAG" --repo "$SOURCE_REPO" --pattern '*.apk' --dir /tmp/apk
 
-          APK_PATH="$(find /tmp/apk -maxdepth 1 -type f -name '*.apk' | head -n 1)"
-          if [ -z "$APK_PATH" ]; then
-            echo "::error::No .apk asset found in ${SOURCE_REPO} release ${TAG}."
+          shopt -s nullglob
+          apks=(/tmp/apk/*.apk)
+          if (( ${#apks[@]} != 1 )); then
+            echo "::error::Expected a single APK in the source release."
             exit 1
           fi
+          APK_PATH="${apks[0]}"
 
           echo "source_tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
@@ -171,6 +182,8 @@ jobs:
         id: apk_meta
         env:
           APK_PATH: ${{ steps.source_release.outputs.apk_path }}
+          RELEASE_ACTION: ${{ github.event.action }}
+          SOURCE_TAG: ${{ steps.source_release.outputs.source_tag }}
         run: |
           python3 - <<'PY'
           import os, re, glob, struct, zipfile, subprocess
@@ -233,6 +246,11 @@ jobs:
 
           if not (pkg and vcode and vname):
               raise SystemExit(f"Failed to parse APK metadata: pkg={pkg}, versionCode={vcode}, versionName={vname}")
+          if pkg == "dev.local.linkchoice" and os.environ["RELEASE_ACTION"] == "edited":
+              print("Legacy release, no matching LSPosed module.")
+              raise SystemExit(0)
+          if os.environ["SOURCE_TAG"] not in {vname, "v"+vname}:
+              raise SystemExit("Source tag does not match the APK version name.")
           if pkg != expected_pkg:
               raise SystemExit(f"Package mismatch: APK has '{pkg}', expected '{expected_pkg}'")
 
@@ -245,8 +263,9 @@ jobs:
           PY
 
       - name: Publish or update release on LSPosed repo
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.sync_docs_only != true }}
+        if: steps.apk_meta.outputs.lsposed_tag != ''
         env:
+          RELEASE_ACTION: ${{ github.event.action }}
           GH_TOKEN: ${{ secrets.LSPOSED_REPO_TOKEN }}
           LSPOSED_TAG: ${{ steps.apk_meta.outputs.lsposed_tag }}
           VERSION_NAME: ${{ steps.apk_meta.outputs.version_name }}
@@ -259,13 +278,22 @@ jobs:
           fi
 
           if gh release view "$LSPOSED_TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
-            echo "Updating existing release ${LSPOSED_TAG} on ${TARGET_REPO}..."
-            gh release upload "$LSPOSED_TAG" "$APK_PATH" --repo "$TARGET_REPO" --clobber
+            # Metadata edits and retries must never delete or replace a published APK.
+            existing="$(mktemp -d)"
+            gh release download "$LSPOSED_TAG" --repo "$TARGET_REPO" --pattern '*.apk' --dir "$existing"
+            shopt -s nullglob
+            files=("$existing"/*.apk)
+            if (( ${#files[@]} != 1 )) || ! cmp -s "$APK_PATH" "${files[0]}"; then
+              echo "::error::Published APK differs. Publish the new binary with a new version code."
+              exit 1
+            fi
             gh release edit "$LSPOSED_TAG" \
               --repo "$TARGET_REPO" \
               --title "$VERSION_NAME" \
               --notes-file /tmp/release_body.md \
-              $PRERELEASE_FLAG
+              --prerelease="$IS_PRERELEASE"
+          elif [ "$RELEASE_ACTION" = "edited" ]; then
+            echo "No matching LSPosed release. Skipping metadata edit."
           else
             echo "Creating new release ${LSPOSED_TAG} on ${TARGET_REPO}..."
             gh release create "$LSPOSED_TAG" "$APK_PATH" \

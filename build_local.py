@@ -73,6 +73,11 @@ def build(source, android, tools, jdk, key, alias, output):
     source = source.resolve()
     main = source / "app" / "src" / "main"
     ext = ".exe" if os.name == "nt" else ""
+    # Read the release identity from the same source as Android Studio.
+    import re
+    gradle = (source / "app/build.gradle").read_text(encoding="utf-8")
+    code = re.search(r"(?m)^\s*versionCode\s+(\d+)\s*$", gradle).group(1)
+    version = re.search(r"(?m)^\s*versionName\s+'([^']+)'", gradle).group(1)
     java = jdk / "bin" / ("java" + ext)
     javac = jdk / "bin" / ("javac" + ext)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -85,7 +90,7 @@ def build(source, android, tools, jdk, key, alias, output):
         aapt = tools / ("aapt2" + ext)
         run(aapt, "compile", "--dir", main / "res", "-o", work / "resources.zip")
         run(aapt, "link", "-I", android, "--manifest", work / "AndroidManifest.xml",
-            "--version-code", "51", "--version-name", "1.8", "--min-sdk-version", "27",
+            "--version-code", code, "--version-name", version, "--min-sdk-version", "27",
             "--target-sdk-version", "35", "-A", main / "assets", "-o", work / "base.apk",
             work / "resources.zip")
         classes = work / "classes"

@@ -26,6 +26,7 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
     private int generation;
     private Runnable cancelSuggestion,cancelIsland;
     private Presentation presentation;
+    private long nextIslandHint;
 
     /** Once paired, only the system window ending (or the host leaving) hides the chip.
      * A fallback timer must never cut the native display short or resurrect a dismissed chip. */
@@ -147,14 +148,13 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
         if(hit==null || hit.rule.pkg.equals(a.getPackageName())) return;
         try {
             RouteOptions.Popup options=RouteOptions.popup;
-            boolean nativeIsland=options.style!=0 && Build.VERSION.SDK_INT>=34 && RouteOptions.nativeIsland;
-            AppRoute route=nativeIsland?AppRoute.find(a,text,hit.url,hit.rule):AppRoute.preview(a,text,hit.url,hit.rule);
-            if(route==null)return;
+            boolean notification=options.style!=RouteOptions.ICON;
+            AppRoute route=notification?AppRoute.forIsland(a,hit.url,hit.rule):null;
             int ticket=generation;
             Runnable open=()->{
                 if(ticket!=generation || foreground.get()!=a || a.isDestroyed() || a.isFinishing())return;
                 invalidateCopy();
-                AppRoute destination=nativeIsland?route:AppRoute.find(a,text,hit.url,hit.rule);
+                AppRoute destination=AppRoute.find(a,text,hit.url,hit.rule);
                 if(destination!=null)destination.open(a,true);
                 else Toast.makeText(a,RuleBook.t("未能启动目标应用","Cannot open app"),Toast.LENGTH_SHORT).show();
             };
@@ -164,17 +164,34 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
                 Runnable expire=()->ui.postDelayed(shown::expireSolo,options.seconds*1000L);
                 Runnable icon=()->{
                     if(shown.done || ticket!=generation || foreground.get()!=a)return;
-                    try{show(a,route,open,shown);expire.run();}catch(RuntimeException ignored){}
+                    try{
+                        AppRoute preview=AppRoute.preview(a,text,hit.url,hit.rule);
+                        if(preview!=null){show(a,preview,open,shown);expire.run();}
+                    }catch(RuntimeException ignored){}
                 };
-                if(nativeIsland){
-                    try{cancelIsland=IslandReceiver.request(a,hit.rule.pkg,route,expire,icon);}
-                    catch(RuntimeException ignored){icon.run();}
+                if(notification){
+                    // Keep the selected delivery method even during a cold start.
+                    java.util.function.IntConsumer unavailable=reason->{
+                        if(shown.done || ticket!=generation || foreground.get()!=a)return;
+                        long time=SystemClock.elapsedRealtime();
+                        if(time<nextIslandHint)return;
+                        nextIslandHint=time+60000;
+                        String hint=reason==IslandReceiver.PERMISSION
+                                ?RuleBook.t("请在链选检查复制通知权限","Check copy notification permissions in LinkChoice.")
+                                :reason==IslandReceiver.DENIED
+                                ?RuleBook.t("请检查链选的复制规则和目标应用","Check the copy rule and target app in LinkChoice.")
+                                :RuleBook.t("链选未响应，请打开链选后重试","LinkChoice did not respond. Open it and try again.");
+                        Toast.makeText(a,hint,Toast.LENGTH_SHORT).show();
+                    };
+                    try{cancelIsland=IslandReceiver.request(a,hit.rule.pkg,route,expire,unavailable);}
+                    catch(RuntimeException ignored){unavailable.accept(IslandReceiver.TRANSIENT);}
                 }else icon.run();
             },this::dismiss);
             presentation=pair;
             // The local action is ready now. HyperOS may join later or not at all.
             pair.display(false);
-            boolean system=Build.VERSION.SDK_INT>=34 && RouteOptions.sources.contains(MiuiSuggestion.PACKAGE)
+            boolean system=options.style!=RouteOptions.NOTIFICATION && options.style!=RouteOptions.LIVE
+                    && Build.VERSION.SDK_INT>=34 && RouteOptions.sources.contains(MiuiSuggestion.PACKAGE)
                     && (hit.url!=null || ADDRESS.matcher(text).find());
             if(system){
                 try {
@@ -191,21 +208,46 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
         if(cancelIsland!=null){cancelIsland.run();cancelIsland=null;}
         if(popup!=null) {try {popup.dismiss();}catch(RuntimeException ignored){} popup=null;}
     }
-    /** One screen-space placement for the real action and the non-interactive preview. */
-    static Rect iconBounds(View root,RouteOptions.Popup options){
+    /** The settings sliders, preview and live action all use this window's safe area. */
+    static final class IconArea {
+        final Rect screen,visible;
+        final int size,gap;
+        final float density;
+        IconArea(Rect screen,Rect visible,int size,int gap,float density){
+            this.screen=screen;this.visible=visible;this.size=size;this.gap=gap;this.density=density;
+        }
+        // Round outwards so the first and last slider steps reach the exact edges.
+        int minX(){return (int)Math.floor((visible.left+size/2-screen.centerX())/density);}
+        int maxX(){return (int)Math.ceil((visible.right-size+size/2-screen.centerX())/density);}
+        int minY(){return (int)Math.floor((visible.top+size/2-screen.centerY())/density);}
+        int maxY(){return (int)Math.ceil((visible.bottom-size+size/2-screen.centerY())/density);}
+    }
+
+    static IconArea iconArea(View root,int sizeDp){
         if(!root.isAttachedToWindow())return null;
         float dp=root.getResources().getDisplayMetrics().density;
-        // The system owns both island sizes. A missing notification can only fall back
-        // to the normal one-tap icon, never a second, simulated island over the host.
-        boolean custom=options.style==0 && options.custom;
-        Rect visible=new Rect();root.getWindowVisibleDisplayFrame(visible);
         int[] xy=new int[2];root.getLocationOnScreen(xy);
-        if(!visible.intersect(xy[0],xy[1],xy[0]+root.getWidth(),xy[1]+root.getHeight()))return null;
+        Rect screen=new Rect(xy[0],xy[1],xy[0]+root.getWidth(),xy[1]+root.getHeight());
+        Rect visible=new Rect();root.getWindowVisibleDisplayFrame(visible);
+        if(!visible.intersect(screen))return null;
+        WindowInsets insets=root.getRootWindowInsets();
+        if(insets!=null && Build.VERSION.SDK_INT>=30){
+            android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            if(!visible.intersect(screen.left+bars.left,screen.top+bars.top,screen.right-bars.right,screen.bottom-bars.bottom))return null;
+        }
         int gap=Math.round(dp*7);
         visible.inset(gap,gap);
         if(visible.width()<dp*35 || visible.height()<dp*50)return null;
-        int size=Math.min(Math.min(visible.width(),visible.height()),Math.round(options.size*dp));
-        Rect screen=new Rect(xy[0],xy[1],xy[0]+root.getWidth(),xy[1]+root.getHeight());
+        int size=Math.min(Math.min(visible.width(),visible.height()),Math.round(sizeDp*dp));
+        return new IconArea(screen,visible,size,gap,dp);
+    }
+
+    static Rect iconBounds(View root,RouteOptions.Popup options){
+        return iconBounds(root,options.size,options.style==RouteOptions.ICON && options.custom,options.x,options.y);
+    }
+    static Rect iconBounds(View root,int sizeDp,boolean custom,int xDp,int yDp){
+        IconArea area=iconArea(root,sizeDp);
+        if(area==null)return null;
         Rect camera=null;
         if(!custom && Build.VERSION.SDK_INT>=28){
             WindowInsets insets=root.getRootWindowInsets();
@@ -214,13 +256,14 @@ final class CopyJump implements Application.ActivityLifecycleCallbacks {
                 for(Rect hole:cutout.getBoundingRects()){
                     if(!hole.isEmpty() && hole.top<cutout.getSafeInsetTop()){
                         camera=new Rect(hole);
-                        camera.offset(xy[0],xy[1]);
+                        camera.offset(area.screen.left,area.screen.top);
                         break;
                     }
                 }
             }
         }
-        return destination(visible,screen,camera,size,gap,custom,Math.round(options.x*dp),Math.round(options.y*dp));
+        return destination(area.visible,area.screen,camera,area.size,area.gap,custom,
+                Math.round(xDp*area.density),Math.round(yDp*area.density));
     }
 
     static PopupWindow iconWindow(ImageView logo,Rect box){

@@ -1,3 +1,5 @@
+<!-- Fixed brand artwork for the module and the Ocean launcher in both languages.
+     Keep these stops independent of the in-app accent and its light/dark variants. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="315" android:startColor="#4299FF" android:centerColor="@color/ic_launcher_blue" android:endColor="#1749AC" />
+    <gradient android:angle="315" android:startColor="#46BCFF" android:centerColor="#256BFF" android:endColor="#3049DB" />
 </shape>

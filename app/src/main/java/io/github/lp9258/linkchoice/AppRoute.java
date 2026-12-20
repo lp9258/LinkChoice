@@ -91,6 +91,15 @@ final class AppRoute {
         return find(ctx,text,url,rule);
     }
 
+    // The notification is rendered by the module. No bitmap, app label or
+    // launcher lookup is needed in the source process just to offer an island.
+    static AppRoute forIsland(Context ctx,Uri url,RuleBook.Rule rule){
+        Intent action=null;
+        if(url!=null && !NativeLinks.shortLink(rule.pkg,url))
+            action=directIntent(ctx.getPackageManager(),url,rule);
+        return new AppRoute(action,null,null,rule.pkg,null,rule.pkg,url);
+    }
+    boolean needsGrant(){return NativeLinks.shortLink(pkg,url);}
     android.app.PendingIntent islandAction(Activity source,String key){
         if(NativeLinks.shortLink(pkg,url)){
             Intent resolve=new Intent(BrowserActivity.SHORT,url).setClassName(BrowserActivity.PACKAGE,BrowserActivity.class.getName())
@@ -123,6 +132,20 @@ final class AppRoute {
             if (rule.launcher == null || rule.launcher.isEmpty()) return null;
         }
         if(icon==null)icon=TargetIcon.letter(ctx,name);
+        Intent direct=directIntent(pm,url,rule);
+        String payload=url==null?content:url.toString();
+        Intent launcher=null;
+        try {launcher=pm.getLaunchIntentForPackage(rule.pkg);}
+        catch(RuntimeException unavailable){ /* host cannot query this package */ }
+        if (launcher == null && rule.launcher != null) {
+            ComponentName known = ComponentName.unflattenFromString(rule.launcher);
+            if (known != null && rule.pkg.equals(known.getPackageName()))
+                launcher = Intent.makeMainActivity(known);
+        }
+        return direct==null && launcher==null ? null : new AppRoute(direct,launcher,payload,name,icon,rule.pkg,url);
+    }
+
+    private static Intent directIntent(PackageManager pm,Uri url,RuleBook.Rule rule){
         Intent direct=null;
         if (url != null) {
             direct = resolved(pm, new Intent(Intent.ACTION_VIEW, url)
@@ -144,16 +167,7 @@ final class AppRoute {
             else if (NativeLinks.known(rule.pkg,url))
                 direct=new Intent(Intent.ACTION_VIEW,url).setPackage(rule.pkg);
         }
-        String payload=url==null?content:url.toString();
-        Intent launcher=null;
-        try {launcher=pm.getLaunchIntentForPackage(rule.pkg);}
-        catch(RuntimeException unavailable){ /* host cannot query this package */ }
-        if (launcher == null && rule.launcher != null) {
-            ComponentName known = ComponentName.unflattenFromString(rule.launcher);
-            if (known != null && rule.pkg.equals(known.getPackageName()))
-                launcher = Intent.makeMainActivity(known);
-        }
-        return direct==null && launcher==null ? null : new AppRoute(direct,launcher,payload,name,icon,rule.pkg,url);
+        return direct;
     }
 
     private static Intent resolved(PackageManager pm, Intent intent) {
