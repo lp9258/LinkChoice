@@ -49,15 +49,15 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E9%A6%96%E9%A1%B5UI.jpg" alt="模块首页" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E9%A6%96%E9%A1%B5UI.jpg?v=2" alt="模块首页" width="240" /><br/>
       <sub><b>模块首页</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E5%BA%94%E7%94%A8%E8%AE%BE%E7%BD%AE%E9%A1%B5.jpg" alt="作用域与应用管理" width="240" /><br/>
-      <sub><b>作用域与应用管理</b></sub>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E5%BA%94%E7%94%A8%E8%AE%BE%E7%BD%AE%E9%A1%B5.jpg?v=2" alt="应用管理" width="240" /><br/>
+      <sub><b>应用管理</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E8%A7%84%E5%88%99%E8%AE%BE%E7%BD%AE%E9%A1%B5.jpg" alt="目标应用与规则管理" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/%E8%A7%84%E5%88%99%E8%AE%BE%E7%BD%AE%E9%A1%B5.jpg?v=2" alt="目标应用与规则管理" width="240" /><br/>
       <sub><b>规则管理</b></sub>
     </td>
   </tr>

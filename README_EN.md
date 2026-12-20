@@ -49,15 +49,15 @@
 <table>
   <tr>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/home.jpg?v=2" alt="Home" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/home.jpg?v=3" alt="Home" width="240" /><br/>
       <sub><b>Home</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/apps-page.jpg?v=2" alt="Scope & Apps" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/apps-page.jpg?v=3" alt="Scope & Apps" width="240" /><br/>
       <sub><b>Scope & Apps</b></sub>
     </td>
     <td align="center" width="33.3%">
-      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/rules-page.jpg?v=2" alt="Rule Manager" width="240" /><br/>
+      <img src="https://raw.githubusercontent.com/lp9258/LinkChoice/main/.github/assets/en/rules-page.jpg?v=3" alt="Rule Manager" width="240" /><br/>
       <sub><b>Rule Manager</b></sub>
     </td>
   </tr>
