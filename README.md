@@ -5,11 +5,8 @@
 **点开链接，复制文案，去哪由你决定**
 
 <p>
-  <a href="https://github.com/lp9258/LinkChoice/releases">
-    <img src="https://img.shields.io/github/v/release/lp9258/LinkChoice?label=Release&color=6366f1" alt="Release" />
-  </a>
   <img src="https://img.shields.io/badge/Android-8.1%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.1+" />
-  <img src="https://img.shields.io/badge/LSPosed-API%20101--102-7c3aed" alt="LSPosed API 101-102" />
+  <img src="https://img.shields.io/badge/LSPosed-API%20101%2B-7c3aed" alt="LSPosed API 101+" />
   <a href="https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice">
     <img src="https://img.shields.io/badge/LSPosed%20Repo-LinkChoice-10b981" alt="LSPosed Module Repo" />
   </a>
@@ -20,8 +17,8 @@
 </p>
 
 <p>
-  在 QQ、微信、Telegram 等应用里点击链接，自己选择打开方式。<br/>
-  复制一整段带访问码的分享文案时，完整保留原文，一键直达目标应用。
+  链选是一款 LSPosed 模块。在 QQ、微信、Telegram 等应用里点链接时，选择用哪个应用打开。<br/>
+  复制分享文案后，轻点去向图标或通知就能跳转，访问码仍留在剪贴板里。
 </p>
 
 </div>
@@ -68,50 +65,55 @@
 
 ---
 
-## 核心特性
+## 核心功能
 
-- **液态玻璃链接菜单**：点击链接时于原位流畅展开，支持背景模糊、玻璃高光、弹性拖拽与跟手滑动选择，自动跟随来源应用深浅模式（含 QQ 独立夜间模式）。
-- **直达原生内容页**：支持解析常见短链与分享页（如网易云音乐 `163cn.tv`、哔哩哔哩、小红书等），优先直达对应视频、笔记或歌单，无可靠原生入口时自动回退。
-- **复制文案快捷跳转**：点击与复制各自独立规则，支持 ` && ` 多词组合跨行匹配；复制后保留完整文案与访问码，不会破坏剪贴板内容。
-- **复制提示**可选去向图标或普通通知。支持的设备优先使用原生岛或 Android 实时通知，具体形态由系统决定。小米机型还可配合系统复制建议使用。
-- **云端规则与自定义分离**：支持 GitHub 与国内加速源（`gh-proxy.com`）一键同步，完整保留本地自定义规则与启用状态；支持按来源应用配置排除域名。
-- **本地优先与高度自定义**：前景识别、本机匹配、不轮询剪贴板、不上传原文；支持中英文、深浅色、12 种主题色（同步桌面图标）、悬浮/固定底栏与隐藏桌面入口。
-
----
+- **点击链接**　液态玻璃菜单从链接处展开，跟随来源应用的深浅模式。点选或滑动选择目标应用、内置打开、默认浏览器打开或复制链接。
+- **直达内容页**　选择目标应用后，链选会尝试解析分享链接，直接打开歌曲、视频或笔记。支持的短链包括网易云音乐的 `163cn.tv` 和哔哩哔哩的 `b23.tv`。无法直达时，仍可用目标应用打开原链接。
+- **复制跳转**　复制带链接和访问码的整段文案，匹配规则后轻点提示即可打开目标应用。原文和访问码保留在剪贴板里。
+- **按应用排除**　可以让某个应用自行处理特定域名或含指定关键词的链接。排除只影响点击，复制时仍按复制规则匹配。
+- **外观**　提供 12 套主题色，默认使用「北境极光」。桌面图标随主题色切换，LSPosed 模块图标始终使用「北境极光」。底栏可悬浮或固定。
 
 ## 快速上手
 
-> **环境要求**：Android 8.1+，以及支持现代 Xposed API 101+ 的框架（面向 API 102；旧接口设备可在 [Releases](https://github.com/lp9258/LinkChoice/releases) 中寻找早期兼容版本）。
+需要 Android 8.1 或更高版本，以及支持现代 Xposed API 101 或更高版本的框架。链选面向 API 102 构建。
 
-1. 前往 [Releases](https://github.com/lp9258/LinkChoice/releases) 或底部 **LSPosed 模块仓库**安装 APK。
-2. 在 LSPosed 中启用 **链选（LinkChoice）**，仅勾选需要识别链接或复制动作的**来源应用**（如 QQ、微信、Telegram；小米设备推荐一并勾选 `com.xiaomi.aicr`）。
-3. 打开 LinkChoice，点击 **首页 → 同步云端规则**（首次安装显示 `0/0` 属正常现象，安装包不内置规则），或按需添加自定义规则。
-4. **重启对应的来源应用**使模块生效（更新版本后同样需要重启来源应用），可在 **设置 → 链接试验台** 先行测试匹配与菜单效果。
+1. 安装链选，在 LSPosed 中启用模块。只将需要识别点击或复制操作的应用（如 QQ、微信）加入作用域。也可以在链选「应用」页打开对应开关，再到 LSPosed 通知中确认。
+2. 在 **首页 → 同步云端规则** 获取规则，或自行新建点击、复制规则。安装包不内置跳转规则，首次打开时「启用规则」显示 `0/0` 属于正常现象。
+3. 重启刚加入作用域的来源应用。更新模块后也请重启来源应用。可在 **设置 → 链接试验台** 检查匹配结果和菜单。
 
-### 分清「来源应用」与「目标应用」
+例如，从 QQ 打开 GitHub 链接时，QQ 是**来源应用**，需要加入作用域。GitHub 是**目标应用**，安装好并配置规则即可。
 
-目标应用只需安装在手机上，无需加入作用域；只有希望在某应用内触发拦截或复制识别时，才将它加入作用域。
-
-| 使用场景 | 配置位置 |
+| 想要的效果 | 配置方法 |
 | :--- | :--- |
-| 在 QQ 里点链接时弹出选择菜单 | **应用** → 将 QQ 加入作用域 |
-| 点到 GitHub 链接时提供 GitHub 打开 | **规则 → 点击跳转** → 为 GitHub 添加 `github.com` |
-| 复制带访问码的分享文案时提示 115 生活 | **规则 → 复制跳转** → 为 115 生活添加 `115cdn.com && 访问码` |
-| 让 QQ 频道链接继续由 QQ 自己处理 | **应用 → QQ** → 添加排除域名 `pd.qq.com`（仅影响点击） |
+| 点击 GitHub 链接时可以选择 GitHub | 在 **规则 → 点击跳转** 为 GitHub 添加 `github.com` |
+| 复制含访问码的分享文案时提示打开 115 生活 | 在 **规则 → 复制跳转** 为 115 生活添加 `115cdn.com && 访问码` |
+| QQ 频道链接仍由 QQ 处理 | 在 **应用 → QQ** 添加排除域名 `pd.qq.com` |
+| 调整「复制链接」等选项的位置 | 打开 **设置 → 弹出项排列顺序** |
 
----
+## 复制后如何提示
 
-## 进阶用法与隐私
+在 **设置 → 点击与复制 → 弹出方式选择** 中可以看到当前设备支持的选项。去向图标和普通通知都可选，系统支持时还会显示原生岛或实时通知中的一种。
 
-- **弹出项排序**：菜单默认包含「内置打开」「默认浏览器打开」「复制链接」及命中的目标应用，可在 **设置 → 弹出项排列顺序** 自定义顺序。
-- **复制组合规则**：多个关键词用两个空格或两侧带空格的 ` && ` 分隔，全部命中即触发，不限顺序、可跨行。
-- **重新加载模块**时，可在「应用」页长按单个应用选择「重启」，或在首页用「一键刷新」批量停止已确认的应用，再手动打开。两项操作都需要 Root，请先保存草稿。
-- **隐私说明**　复制识别在作用域应用的前台进行，内容在本机匹配，不轮询剪贴板，不保存或上传复制原文。同步规则、检查更新和解析受支持的短链时会访问对应服务。打开「贡献者」时会向酷安请求公开昵称和头像，加载失败时显示缓存或随包资料。
+| 方式 | 使用体验 |
+| :--- | :--- |
+| 去向图标 | 默认显示在前摄下方，无法识别前摄位置时在顶部居中。可调整大小和显示时长，选择「自定义」后以屏幕中心为原点调整位置，支持贴边定位和实时预览。 |
+| 普通通知 | 点通知打开目标应用，超时自动收起。 |
+| 原生岛 | 适用于支持相应焦点通知协议的小米澎湃系统。轻点打开应用，部分机型支持下拉打开小窗。 |
+| 实时通知 | 适用于支持实时通知的 Android 16 及以上设备。倒计时是否出现在状态栏由系统决定，未开启实时通知权限时使用普通通知。 |
+
+使用通知类提示时，请在弹出方式下方的「原生岛权限」或「复制通知权限」中按提示检查通知、焦点通知或后台自启动。小米用户如需同时使用系统复制建议，可在「应用」页开启「小米复制建议」（`com.xiaomi.aicr`）。
+
+## 规则与隐私
+
+- **云端同步**　手动同步会新增、更新和移除云端规则及相应的点击排除项。自定义规则独立保存，云端规则的匹配条件不变时保留原开关状态。在 **设置 → 云端规则源** 可选择 GitHub 或国内加速源（`gh-proxy.com`）。
+- **组合匹配**　复制规则中用两个空格或两侧带空格的 ` && ` 分隔关键词。所有关键词都要出现，顺序不限，可以跨行。
+- **重启应用**　在「应用」页长按来源应用，选择「重启」即可在后台重启。首页「一键刷新」会批量停止你确认的应用，之后需手动打开。这两项操作需要 Root，请先保存草稿。
+- **隐私**　链选只在作用域应用位于前台时匹配复制内容，跳过标记为敏感的内容。匹配在本机完成，不轮询剪贴板，不保存或上传复制原文。同步规则、检查更新及解析部分短链会访问相应服务。打开「贡献者」时会向酷安请求公开昵称和头像，失败时显示缓存或随包资料。
 
 <details>
 <summary><b>从源码构建</b>（JDK 17 · Android SDK 35 · Build Tools 35.0.0）</summary>
 
-首次运行构建脚本会下载并校验 Kotlin 2.0.21 编译工具及依赖。可直接使用 Android Studio 打开项目，或通过根目录的 `build_local.py` 脚本构建签名 APK（将签名口令放入环境变量 `LINKCHOICE_KEY_PASSWORD`）：
+可以用 Android Studio 打开项目，也可以在根目录运行 `build_local.py` 构建签名 APK。脚本首次运行时会下载并校验 Kotlin 2.0.21 编译工具及依赖。运行前请将签名口令写入环境变量 `LINKCHOICE_KEY_PASSWORD`。
 
 ```bash
 python build_local.py \
@@ -137,15 +139,12 @@ python build_local.py \
 
 - [expo-glass-custom-menu](https://github.com/rit3zh/expo-glass-custom-menu) · 菜单定位、弹簧动效与拖动交互
 - [Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android) · 玻璃透镜、折射与高光效果（[第三方许可](https://github.com/lp9258/LinkChoice/tree/main/app/src/main/assets/licenses)）
-
 - [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · 复制文案识别与快捷跳转交互思路
-- [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · 小米焦点通知与超级岛适配思路
+- [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · 小米焦点通知与原生岛适配思路
 - [ssuper1 / superMi](https://github.com/ssuper1/superMi)（复制Mi达） · 悬浮图标快捷跳转交互参考
 - [SoL01St / exlinkdev](https://github.com/SoL01St/exlinkdev) · 链接规则与应用跳转设计参考
 - [LSPosed](https://github.com/LSPosed/LSPosed) & [libxposed](https://github.com/libxposed/api) · 模块框架与现代 Xposed API
 
-## 仓库
+## 项目资源
 
-云端规则：[lp9258/LinkChoice/rules/linkchoice.json](https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json)
-
-本项目已上传 LSPosed 仓库，搜索 `LinkChoice`：[Xposed-Modules-Repo/io.github.lp9258.linkchoice](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)
+[项目源码](https://github.com/lp9258/LinkChoice) · [云端规则](https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json) · [LSPosed 模块仓库](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)

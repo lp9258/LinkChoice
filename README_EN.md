@@ -2,14 +2,11 @@
 
 # LinkChoice
 
-**Open links and act on copied share text — on your terms**
+**Choose where links and copied messages take you**
 
 <p>
-  <a href="https://github.com/lp9258/LinkChoice/releases">
-    <img src="https://img.shields.io/github/v/release/lp9258/LinkChoice?label=Release&color=6366f1" alt="Release" />
-  </a>
   <img src="https://img.shields.io/badge/Android-8.1%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.1+" />
-  <img src="https://img.shields.io/badge/LSPosed-API%20101--102-7c3aed" alt="LSPosed API 101-102" />
+  <img src="https://img.shields.io/badge/LSPosed-API%20101%2B-7c3aed" alt="LSPosed API 101+" />
   <a href="https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice">
     <img src="https://img.shields.io/badge/LSPosed%20Repo-LinkChoice-10b981" alt="LSPosed Module Repo" />
   </a>
@@ -20,8 +17,8 @@
 </p>
 
 <p>
-  Stop getting trapped inside slow in-app browsers in QQ, WeChat, Telegram, and more.<br/>
-  Copy full share text with passcodes intact and jump straight to the target app in one tap.
+  LinkChoice is an LSPosed module that lets you choose how to open links in QQ, WeChat, Telegram, and other apps.<br/>
+  Copy a message and tap the icon or notification to open the matching app. The access code stays on your clipboard.
 </p>
 
 </div>
@@ -68,52 +65,57 @@
 
 ---
 
-## Key Features
+## Features
 
-- **Liquid Glass Link Menu**: Expands smoothly right where you tap a link, featuring background blur, specular highlights, elastic drag-to-select interaction, and automatic light/dark matching with the host app (including QQ's standalone dark mode).
-- **Direct Native Deep-Linking**: Resolves popular share links and short URLs (such as NetEase Cloud Music `163cn.tv`, Bilibili, Xiaohongshu, etc.) to jump straight to the target content page, with automatic fallback when no reliable native entry exists.
-- **One-Tap Copy Jump**: Independent rules for tap and copy triggers, supporting multi-keyword ` && ` matching across multiple lines while keeping the full copied text and passcodes untouched on your clipboard.
-- **Copy prompts** include a target icon and standard notifications. Supported devices default to the native island or Android Live Updates. The OS controls the presentation. Xiaomi copy suggestions are also supported.
-- **Cloud & Custom Rules Separated**: One-tap cloud rule sync via GitHub or accelerated mirror (`gh-proxy.com`), preserving your local custom rules and toggle states, plus per-app domain exclusions.
-- **Local-First & Customizable**: Matches copied text locally in the foreground without clipboard polling or text uploads. Supports English/Chinese UI, light/dark modes, 12 accent themes (synced with launcher icons), floating or fixed bottom bar, and hiding the launcher icon.
+- **Choose how links open.** The liquid glass menu expands from the link and follows the source app’s light or dark mode. Tap or slide to choose a matching app, open the link in place, use your default browser, or copy the URL.
+- **Go straight to the content.** LinkChoice can open supported links directly on a song, video, or post. Examples include NetEase Cloud Music’s `163cn.tv` and Bilibili’s `b23.tv`. If a direct route is unavailable, the target app can still open the original URL.
+- **Open an app after copying.** Copy a whole message, including its link and access code. When a rule matches, tap the prompt to open the target app. The original message stays on your clipboard.
+- **Exclude links per app.** Let a source app handle specific domains or links containing a keyword. Exclusions apply only to taps. Copy rules still work.
+- **Customize the interface.** Choose from 12 themes and a floating or fixed tab bar. The launcher icon follows your theme. The LSPosed icon keeps the default Nordic Aurora colors.
 
----
+## Quick start
 
-## Quick Start
+LinkChoice requires Android 8.1 or later and a framework supporting modern Xposed API 101 or later. It targets API 102.
 
-> **Requirements**: Android 8.1+ and a modern Xposed framework supporting API 101+ (built for API 102; devices on legacy Xposed APIs can check earlier releases in [Releases](https://github.com/lp9258/LinkChoice/releases)).
+1. Install LinkChoice and enable the module in LSPosed. Select the **source apps** where you tap links or copy text. You can also turn on an app in **Apps** and approve the LSPosed notification.
+2. Choose **Home → Sync cloud rules** or create your own tap and copy rules. A fresh installation shows `0/0` enabled rules because the APK ships without routing rules.
+3. Restart the newly scoped apps. Restart them again after updating the module. Use **Settings → Link tester** to check matches and preview the menu.
 
-1. Install the APK from [Releases](https://github.com/lp9258/LinkChoice/releases) or the **LSPosed Module Repository** below.
-2. Enable **LinkChoice** in LSPosed and select only the **source apps** where you want to intercept link clicks or copied text (e.g., QQ, WeChat, Telegram; on Xiaomi devices, also enable `com.xiaomi.aicr`).
-3. Open LinkChoice and tap **Home → Sync cloud rules** (seeing `0/0` on first launch is expected — no rules are bundled in the APK), or create your own rules.
-4. **Restart the scoped source apps** so the module takes effect (also restart them after updating the APK). You can test rule matching and menu previews anytime in **Settings → Link tester**.
+For example, to open GitHub links from QQ, add QQ to the scope. GitHub is the **target app**. It only needs to be installed and have a matching rule.
 
-### Source Apps vs. Target Apps
-
-Target apps only need to be installed on your device — do **not** add them to the LSPosed scope unless you also want to intercept links or copies *inside* them.
-
-| Goal | Where to Configure |
+| Goal | Where to configure it |
 | :--- | :--- |
-| Show the link menu when tapping links in QQ | **Apps** → Add QQ to scope |
-| Offer GitHub when tapping GitHub links | **Rules → Tap** → Add `github.com` under GitHub |
-| Prompt to open 115 when copying share text with a passcode | **Rules → Copy** → Add `115cdn.com && 访问码` under 115 |
-| Let QQ handle QQ Channel links natively | **Apps → QQ** → Add excluded domain `pd.qq.com` (click only) |
+| Offer GitHub when tapping a GitHub link | Add `github.com` for GitHub under **Rules → Tap** |
+| Offer 115 when copying a message containing an access code | Add `115cdn.com && 访问码` for 115 under **Rules → Copy** |
+| Keep QQ Channels links in QQ | Exclude `pd.qq.com` under **Apps → QQ** |
+| Move *Copy link* or another menu item | Open **Settings → Menu order** |
 
----
+## Prompts after copying
 
-## Advanced Usage & Privacy
+Open **Settings → Tap & copy → Copy popup**. You can always choose a target icon or a standard notification. Compatible devices also offer either a native island or Android Live Updates.
 
-- **Custom Menu Order**: The menu includes *Open here*, *Open in browser*, *Copy link*, and matched target apps. Reorder them in **Settings → Menu order**.
-- **Multi-Keyword Copy Rules**: Separate keywords with two spaces or ` && ` (with spaces on both sides). All keywords must match in any order, even across line breaks.
-- **Reload the module** by long-pressing an app in **Apps** and selecting **Restart**. You can also use the Home screen to stop multiple apps, then reopen them manually. Both actions require root. Save any drafts first.
-- **Copied text stays on your device** and is matched locally while a scoped app is in the foreground. LinkChoice does not poll the clipboard, store copied text or upload it. Rule sync, update checks and supported short-link lookups contact the corresponding services. Opening **Contributors** requests public names and avatars from Coolapk. Cached or bundled details appear if the request fails.
+| Option | What happens |
+| :--- | :--- |
+| Target icon | The icon appears below the front camera or at the top center if the camera position is unknown. Adjust its size and duration, or choose **Custom** to preview offsets from the screen center and snap to an edge. |
+| Notification | Tap to open the target app. The notification expires automatically. |
+| Native island | Available on Xiaomi HyperOS devices with compatible focus notifications. Tap to open the app or swipe down for a floating window on supported models. |
+| Live | Available on compatible devices running Android 16 or later. Android controls whether the countdown appears in the status bar. If Live Updates are disabled, LinkChoice uses a standard notification. |
+
+For notification options, open **Native island permissions** or **Copy notification access** below **Copy popup**. Follow the prompts to check notification access, focus notifications, or background autostart as needed. On Xiaomi devices, you can also enable **Xiaomi copy suggestions** (`com.xiaomi.aicr`) under **Apps**.
+
+## Rules and privacy
+
+- **Cloud sync.** Manual sync adds, updates, and removes cloud rules and related tap exclusions. Custom rules are stored separately. Cloud rules with the same match condition keep their enabled or disabled state. Choose GitHub or the China mirror (`gh-proxy.com`) under **Settings → Cloud rule source**.
+- **Multiple keywords.** Separate keywords in a copy rule with two spaces or ` && ` with spaces on both sides. All keywords must appear, in any order, even across lines.
+- **Restarting apps.** Long-press a source app in **Apps** and choose **Restart** to restart it in the background. **Refresh** on the home screen stops the apps you confirm. Reopen them manually. Both actions require root, so save any drafts first.
+- **Privacy.** LinkChoice matches copied text locally while a scoped app is in the foreground and skips items marked sensitive. It does not poll the clipboard, store copied messages, or upload them. Rule sync, update checks, and some short-link lookups contact the relevant services. Opening **Contributors** requests public names and avatars from Coolapk, with cached or bundled details available offline.
 
 <details>
 <summary><b>Build from Source</b> (JDK 17 · Android SDK 35 · Build Tools 35.0.0)</summary>
 
 On the first run, the build script downloads and verifies the Kotlin 2.0.21 compiler and its dependencies.
 
-Open the project directly in Android Studio, or build a signed APK via `build_local.py` (set your keystore password in the `LINKCHOICE_KEY_PASSWORD` environment variable):
+Open the project in Android Studio or use `build_local.py` to build a signed APK. Set your keystore password in the `LINKCHOICE_KEY_PASSWORD` environment variable before running the script.
 
 ```bash
 python build_local.py \
@@ -139,7 +141,6 @@ LinkChoice builds on the work of these open-source projects.
 
 - [expo-glass-custom-menu](https://github.com/rit3zh/expo-glass-custom-menu) · Menu placement, spring animations and drag gestures
 - [Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android) · Glass lens, refraction and highlights ([third-party licenses](https://github.com/lp9258/LinkChoice/tree/main/app/src/main/assets/licenses))
-
 - [1812z / HyperCopy](https://github.com/1812z/HyperCopy) · Copy-text recognition and quick-jump interaction ideas
 - [1812z / HyperIsland](https://github.com/1812z/HyperIsland) · Xiaomi focus notification and HyperIsland adaptation
 - [ssuper1 / superMi](https://github.com/ssuper1/superMi) · Floating icon quick-jump interaction reference
@@ -148,8 +149,6 @@ LinkChoice builds on the work of these open-source projects.
 
 ---
 
-## Repositories
+## Project resources
 
-Cloud Rules: [lp9258/LinkChoice/rules/linkchoice.json](https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json)
-
-Available on the LSPosed Module Repository — search `LinkChoice`: [Xposed-Modules-Repo/io.github.lp9258.linkchoice](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)
+[Source code](https://github.com/lp9258/LinkChoice) · [Cloud rules](https://github.com/lp9258/LinkChoice/blob/main/rules/linkchoice.json) · [LSPosed module repository](https://github.com/Xposed-Modules-Repo/io.github.lp9258.linkchoice)
